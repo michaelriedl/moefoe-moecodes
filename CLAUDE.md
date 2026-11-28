@@ -9,6 +9,7 @@ card opening videos on YouTube. The deployment target is the original NVIDIA Jet
 
 - Use `uv` to manage the environment and the dependencies.
 - Use `ruff` to lint and format the code.
+- Use `ty` to check the types.
 - Use `pytest` to run the tests.
 - Use Hydra for configuration management.
 - Use Pydantic models to validate each Hydra configuration.
