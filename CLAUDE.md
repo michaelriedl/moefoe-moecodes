@@ -22,7 +22,15 @@ uv run ruff check          # Lint the code.
 uv run ruff format         # Format the code.
 uv run ty check            # Check the types.
 uv run pytest              # Run the tests.
+uv run python -m moecodes.data   # Run the data pipeline.
 ```
+
+## Configuration
+
+- Put the Hydra YAML files in `src/moecodes/configs/`.
+- Validate each configuration with a Pydantic model in `src/moecodes/config.py`.
+- Forbid extra fields in each Pydantic model.
+- Override values on the command line, for example `frame_stride=5`.
 
 ## Deployment constraints
 
