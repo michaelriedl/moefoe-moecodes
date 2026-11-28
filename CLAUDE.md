@@ -14,6 +14,16 @@ card opening videos on YouTube. The deployment target is the original NVIDIA Jet
 - Use Hydra for configuration management.
 - Use Pydantic models to validate each Hydra configuration.
 
+## Commands
+
+```bash
+uv sync                    # Install the environment.
+uv run ruff check          # Lint the code.
+uv run ruff format         # Format the code.
+uv run ty check            # Check the types.
+uv run pytest              # Run the tests.
+```
+
 ## Deployment constraints
 
 The original Jetson Nano stops at JetPack 4.6. This gives Python 3.6 and TensorRT 8.2 on the device.
