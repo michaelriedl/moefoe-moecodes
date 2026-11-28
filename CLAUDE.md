@@ -1,0 +1,85 @@
+# CLAUDE.md
+
+## Project
+
+This repository trains and deploys deep learning models. The models detect code cards in Pokemon
+card opening videos on YouTube. The deployment target is the original NVIDIA Jetson Nano.
+
+## Tools
+
+- Use `uv` to manage the environment and the dependencies.
+- Use `ruff` to lint and format the code.
+- Use `ty` to check the types.
+- Use `pytest` to run the tests.
+- Use Hydra for configuration management.
+- Use Pydantic models to validate each Hydra configuration.
+
+## Deployment constraints
+
+The original Jetson Nano stops at JetPack 4.6. This gives Python 3.6 and TensorRT 8.2 on the device.
+
+- Train the models on a workstation, not on the Jetson Nano.
+- Export the models to ONNX on the workstation.
+- Build the TensorRT engine on the Jetson Nano.
+- Keep the code that runs on the device compatible with Python 3.6.
+- Do not import training code or configuration code in the code that runs on the device.
+
+## Write prose in Simplified Technical English
+
+Write all English prose (replies, documentation, code comments, commit messages and PR text) in
+ASD-STE100 Simplified Technical English. Code, commands, identifiers and quoted text stay as they are.
+
+- Keep procedural sentences to 20 words or fewer, and descriptive sentences to 25 words or fewer.
+- Use the active voice.
+- Write instructions in the imperative, one instruction per sentence.
+- Use one word for one meaning, and keep that meaning everywhere.
+- Prefer simple, common words. Define a technical term the first time you use it.
+- Keep paragraphs to six sentences or fewer.
+
+## Keep everything minimal
+
+### Implementations
+
+- Write the minimum code that solves the current task.
+- Do not add features, options or abstractions that the task does not need.
+- Do not add code for possible future use.
+- Prefer a function to a class when the code keeps no state.
+- Change only the code that the task needs.
+
+### Tests
+
+- Write the minimum tests that show the code works.
+- Test behavior, not implementation details.
+- Write one test for each behavior. Do not repeat a test with small changes.
+- Do not test third-party libraries.
+- Do not write tests for trivial code, such as simple data containers.
+
+### Docstrings
+
+- Write docstrings in the Google format.
+- Keep each docstring short. Tell what the code does, not how it does it.
+- Include the `Args`, `Returns` and `Raises` sections only when they add information.
+- Do not repeat type hints in the docstring text.
+
+Example:
+
+```python
+def load_frames(video_path: Path, stride: int) -> list[np.ndarray]:
+    """Load every n-th frame from a video.
+
+    Args:
+        video_path: Path to the video file.
+        stride: Number of frames between two loaded frames.
+
+    Returns:
+        The loaded frames in RGB order.
+
+    Raises:
+        FileNotFoundError: If the video file does not exist.
+    """
+```
+
+## Git
+
+- The `main` branch is protected. Do not push to `main`.
+- Make all changes on a branch and open a pull request.
