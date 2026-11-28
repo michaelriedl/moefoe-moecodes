@@ -4,6 +4,7 @@ import logging
 from pathlib import Path
 
 import hydra
+import kagglehub
 import torch
 from hydra.core.hydra_config import HydraConfig
 from omegaconf import DictConfig, OmegaConf
@@ -42,7 +43,10 @@ def evaluate(model: nn.Module, loader: DataLoader, device: str) -> dict[str, flo
 def main(cfg: DictConfig) -> None:
     """Train the detector and save its weights in the Hydra output folder."""
     config = TrainConfig.model_validate(OmegaConf.to_container(cfg, resolve=True))
-    train_paths, val_paths = split_frames(config.data_dir, config.val_fraction)
+    data_dir = Path(kagglehub.dataset_download(config.kaggle_dataset))
+    train_paths, val_paths = split_frames(
+        data_dir, config.negative_stride, config.val_fraction
+    )
     log.info(
         "%d training frames, %d validation frames", len(train_paths), len(val_paths)
     )
