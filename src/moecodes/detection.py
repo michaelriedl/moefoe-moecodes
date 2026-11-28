@@ -107,23 +107,38 @@ class YoloDataset(Dataset):
         return image, {"boxes": boxes, "labels": labels}
 
 
-def split_frames(data_dir: Path, val_fraction: float) -> tuple[list[Path], list[Path]]:
-    """Split the frames into a training set and a validation set.
+def split_frames(
+    data_dir: Path, negative_stride: int, val_fraction: float
+) -> tuple[list[Path], list[Path]]:
+    """Select the frames and split them into a training set and a validation set.
 
-    The frames next to each other in a video are almost the same. The split
-    keeps the order of the frames, so that the validation set is the end of
-    the video and does not overlap the training set.
+    The function keeps all frames with a code card and every n-th frame without
+    one. The frames next to each other in a video are almost the same, so the
+    split keeps the order of the frames: the validation set is the end of each
+    video and does not overlap the training set.
 
     Args:
-        data_dir: Folder with an `images` folder.
-        val_fraction: Share of the frames for the validation set.
+        data_dir: Folder with one `<video_id>/images` and `<video_id>/labels`
+            folder for each video.
+        negative_stride: Number of video frames between two kept frames without
+            a code card.
+        val_fraction: Share of the kept frames of each video for validation.
 
     Returns:
         The training frames and the validation frames.
     """
-    paths = sorted((data_dir / "images").glob("*.jpg"))
-    n_val = round(len(paths) * val_fraction)
-    return paths[:-n_val], paths[-n_val:]
+    train, val = [], []
+    for image_dir in sorted(data_dir.glob("*/images")):
+        paths = [
+            path
+            for index, path in enumerate(sorted(image_dir.glob("*.jpg")))
+            if index % negative_stride == 0
+            or (image_dir.parent / "labels" / f"{path.stem}.txt").read_text().strip()
+        ]
+        n_val = round(len(paths) * val_fraction)
+        train += paths[:-n_val]
+        val += paths[-n_val:]
+    return train, val
 
 
 def build_model() -> nn.Module:

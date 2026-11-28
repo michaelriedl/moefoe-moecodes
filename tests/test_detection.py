@@ -1,7 +1,7 @@
 import torch
 from PIL import Image
 
-from moecodes.detection import YoloDataset, build_model
+from moecodes.detection import YoloDataset, build_model, split_frames
 
 
 def test_dataset_returns_pixel_boxes(tmp_path):
@@ -15,6 +15,21 @@ def test_dataset_returns_pixel_boxes(tmp_path):
     assert image.shape == (3, 100, 200)
     assert target["boxes"].tolist() == [[80.0, 30.0, 120.0, 70.0]]
     assert target["labels"].tolist() == [1]
+
+
+def test_split_frames_samples_negatives_and_splits_each_video(tmp_path):
+    for video in ("a", "b"):
+        (tmp_path / video / "images").mkdir(parents=True)
+        (tmp_path / video / "labels").mkdir()
+        for i in range(10):
+            (tmp_path / video / "images" / f"{video}_{i:02d}.jpg").touch()
+            text = "0 0.5 0.5 0.2 0.4\n" if i in (3, 7) else ""
+            (tmp_path / video / "labels" / f"{video}_{i:02d}.txt").write_text(text)
+
+    train, val = split_frames(tmp_path, negative_stride=5, val_fraction=0.5)
+
+    assert [p.stem for p in train] == ["a_00", "a_03", "b_00", "b_03"]
+    assert [p.stem for p in val] == ["a_05", "a_07", "b_05", "b_07"]
 
 
 def test_frame_without_code_card_adds_classification_loss():

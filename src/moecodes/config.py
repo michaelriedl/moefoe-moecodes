@@ -17,11 +17,10 @@ class DataConfig(BaseModel):
     """Configuration for the data pipeline.
 
     Attributes:
-        data_dir: Root folder for the videos, the frames and the labels.
-        videos: YouTube URLs of the card opening videos.
+        data_dir: Root folder for the videos and the frames.
+        videos: YouTube URLs of the card opening videos to pre-label.
         max_height: Maximum video height in pixels for the download.
         frame_stride: Number of video frames between two extracted frames.
-        kaggle_dataset: Kaggle slug of the labeled bootstrap dataset.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -30,15 +29,18 @@ class DataConfig(BaseModel):
     videos: list[HttpUrl]
     max_height: PositiveInt
     frame_stride: PositiveInt
-    kaggle_dataset: str
 
 
 class TrainConfig(BaseModel):
     """Configuration for the detector training.
 
     Attributes:
-        data_dir: Folder with the `images` and `labels` folders in the YOLO format.
-        val_fraction: Share of the frames, taken from the end of the video, for
+        kaggle_dataset: Kaggle handle of the labeled frames, with a version. The
+            dataset has one `<video_id>/images` and `<video_id>/labels` folder
+            for each video, in the YOLO format.
+        negative_stride: Number of video frames between two used frames without
+            a code card.
+        val_fraction: Share of the frames, taken from the end of each video, for
             validation.
         epochs: Number of passes over the training frames.
         batch_size: Number of frames in one training step.
@@ -48,7 +50,8 @@ class TrainConfig(BaseModel):
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    data_dir: Path
+    kaggle_dataset: str
+    negative_stride: PositiveInt
     val_fraction: float = Field(gt=0, lt=1)
     epochs: PositiveInt
     batch_size: PositiveInt
