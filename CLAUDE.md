@@ -25,6 +25,7 @@ uv run ty check                   # Check the types.
 uv run pytest                     # Run the tests.
 uv run python -m moecodes.data    # Run the data pipeline.
 uv run python -m moecodes.train   # Train the detector.
+uv run python -m moecodes.prelabel weights=<model.pt>   # Export CVAT pre-labels.
 ```
 
 The `cpu` and `cu132` extras select the PyTorch build. Install one of them.

@@ -6,7 +6,7 @@ from omegaconf import OmegaConf
 from pydantic import BaseModel, ValidationError
 
 import moecodes
-from moecodes.config import DataConfig, TrainConfig
+from moecodes.config import DataConfig, PrelabelConfig, TrainConfig
 
 CONFIG_DIR = Path(moecodes.__file__).parent / "configs"
 
@@ -18,10 +18,15 @@ def load[T: BaseModel](name: str, model: type[T], overrides: list[str]) -> T:
 
 
 @pytest.mark.parametrize(
-    ("name", "model"), [("data", DataConfig), ("train", TrainConfig)]
+    ("name", "model", "overrides"),
+    [
+        ("data", DataConfig, []),
+        ("train", TrainConfig, []),
+        ("prelabel", PrelabelConfig, ["weights=model.pt"]),
+    ],
 )
-def test_default_config_is_valid(name, model):
-    load(name, model, [])
+def test_default_config_is_valid(name, model, overrides):
+    load(name, model, overrides)
 
 
 def test_invalid_data_config_fails():
