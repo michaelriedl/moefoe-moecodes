@@ -1,5 +1,5 @@
 [project]
-name = "moefoe-moecodes"
+name = "moecodes"
 version = "0.1.0"
 description = "Object detection deep learning model for detecting Pokemon TCG code cards."
 readme = "README.md"

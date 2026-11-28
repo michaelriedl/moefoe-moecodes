@@ -1,5 +1,5 @@
-import moefoe_moecodes
+import moecodes
 
 
 def test_import():
-    assert moefoe_moecodes.__name__ == "moefoe_moecodes"
+    assert moecodes.__name__ == "moecodes"
