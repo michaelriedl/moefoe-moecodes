@@ -3,24 +3,27 @@ from pathlib import Path
 import pytest
 from hydra import compose, initialize_config_dir
 from omegaconf import OmegaConf
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
 import moecodes
-from moecodes.config import DataConfig
+from moecodes.config import DataConfig, TrainConfig
 
 CONFIG_DIR = Path(moecodes.__file__).parent / "configs"
 
 
-def load(overrides: list[str]) -> DataConfig:
+def load[T: BaseModel](name: str, model: type[T], overrides: list[str]) -> T:
     with initialize_config_dir(config_dir=str(CONFIG_DIR), version_base=None):
-        cfg = compose(config_name="data", overrides=overrides)
-    return DataConfig.model_validate(OmegaConf.to_container(cfg, resolve=True))
+        cfg = compose(config_name=name, overrides=overrides)
+    return model.model_validate(OmegaConf.to_container(cfg, resolve=True))
 
 
-def test_default_data_config_is_valid():
-    assert load([]).frame_stride == 1
+@pytest.mark.parametrize(
+    ("name", "model"), [("data", DataConfig), ("train", TrainConfig)]
+)
+def test_default_config_is_valid(name, model):
+    load(name, model, [])
 
 
 def test_invalid_data_config_fails():
     with pytest.raises(ValidationError):
-        load(["frame_stride=0"])
+        load("data", DataConfig, ["frame_stride=0"])
