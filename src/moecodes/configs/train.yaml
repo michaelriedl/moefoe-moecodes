@@ -1,0 +1,6 @@
+data_dir: data/kaggle
+val_fraction: 0.2
+epochs: 30
+batch_size: 32
+learning_rate: 0.01
+device: cuda

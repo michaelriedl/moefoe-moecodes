@@ -17,13 +17,18 @@ card opening videos on YouTube. The deployment target is the original NVIDIA Jet
 ## Commands
 
 ```bash
-uv sync                    # Install the environment.
-uv run ruff check          # Lint the code.
-uv run ruff format         # Format the code.
-uv run ty check            # Check the types.
-uv run pytest              # Run the tests.
-uv run python -m moecodes.data   # Run the data pipeline.
+uv sync --extra cu132             # Install the environment with CUDA PyTorch.
+uv sync --extra cpu               # Install the environment with CPU PyTorch.
+uv run ruff check                 # Lint the code.
+uv run ruff format                # Format the code.
+uv run ty check                   # Check the types.
+uv run pytest                     # Run the tests.
+uv run python -m moecodes.data    # Run the data pipeline.
+uv run python -m moecodes.train   # Train the detector.
 ```
+
+The `cpu` and `cu132` extras select the PyTorch build. Install one of them.
+CI uses the `cpu` extra.
 
 ## Configuration
 
