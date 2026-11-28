@@ -4,6 +4,7 @@ from functools import partial
 from pathlib import Path
 
 import torch
+import torch.nn.functional as F
 from PIL import Image
 from torch import Tensor, nn
 from torch.utils.data import Dataset
@@ -12,11 +13,57 @@ from torchvision.models.detection import (
     ssdlite320_mobilenet_v3_large,
 )
 from torchvision.models.detection import _utils as det_utils
+from torchvision.models.detection.ssd import SSD
 from torchvision.models.detection.ssdlite import SSDLiteClassificationHead
 from torchvision.ops import box_convert
 from torchvision.transforms.functional import pil_to_tensor
 
 NUM_CLASSES = 2  # Background and code card.
+MIN_NEGATIVES = 30
+
+
+class MinNegativesSSD(SSD):
+    """SSD that also learns from frames without a code card.
+
+    The SSD hard negative mining keeps 3 negative anchors for each positive
+    anchor of a frame. A frame without a code card then adds no loss. This class
+    keeps at least `MIN_NEGATIVES` negative anchors for each frame.
+    """
+
+    def compute_loss(
+        self,
+        targets: list[dict[str, Tensor]],
+        head_outputs: dict[str, Tensor],
+        anchors: list[Tensor],
+        matched_idxs: list[Tensor],
+    ) -> dict[str, Tensor]:
+        """Compute the SSD losses with a minimum number of negatives per frame."""
+        losses = super().compute_loss(targets, head_outputs, anchors, matched_idxs)
+
+        cls_targets = torch.stack(
+            [
+                torch.where(m >= 0, t["labels"][m.clamp(min=0)], 0)
+                if t["labels"].numel()
+                else torch.zeros_like(m)
+                for t, m in zip(targets, matched_idxs, strict=True)
+            ]
+        )
+        cls_logits = head_outputs["cls_logits"]
+        cls_loss = F.cross_entropy(
+            cls_logits.flatten(0, 1), cls_targets.flatten(), reduction="none"
+        ).view(cls_targets.shape)
+
+        foreground = cls_targets > 0
+        num_negative = self.neg_to_pos_ratio * foreground.sum(1, keepdim=True)
+        negative_loss = cls_loss.clone()
+        negative_loss[foreground] = -float("inf")
+        rank = negative_loss.argsort(1, descending=True).argsort(1)
+        background = rank < num_negative.clamp(min=MIN_NEGATIVES)
+
+        num_foreground = max(1, int(foreground.sum()))
+        classification = cls_loss[foreground].sum() + cls_loss[background].sum()
+        losses["classification"] = classification / num_foreground
+        return losses
 
 
 class YoloDataset(Dataset):
@@ -80,7 +127,10 @@ def split_frames(data_dir: Path, val_fraction: float) -> tuple[list[Path], list[
 
 
 def build_model() -> nn.Module:
-    """Build an SSDLite detector with COCO weights and a new class head."""
+    """Build an SSDLite detector with COCO weights and a new class head.
+
+    The detector uses the loss of `MinNegativesSSD`.
+    """
     model = ssdlite320_mobilenet_v3_large(
         weights=SSDLite320_MobileNet_V3_Large_Weights.COCO_V1, detections_per_img=100
     )
@@ -90,4 +140,5 @@ def build_model() -> nn.Module:
         num_classes=NUM_CLASSES,
         norm_layer=partial(nn.BatchNorm2d, eps=0.001, momentum=0.03),
     )
+    model.__class__ = MinNegativesSSD
     return model
