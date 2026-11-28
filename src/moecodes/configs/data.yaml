@@ -1,5 +1,6 @@
 data_dir: data
 videos:
   - https://youtu.be/10HN3SMforI
-frame_stride: 1
+max_height: 360
+frame_stride: 5
 kaggle_dataset: michaelriedl/pokemon-code-cards

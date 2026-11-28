@@ -2,7 +2,15 @@
 
 from pathlib import Path
 
-from pydantic import BaseModel, ConfigDict, Field, HttpUrl, PositiveFloat, PositiveInt
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    HttpUrl,
+    NonNegativeFloat,
+    PositiveFloat,
+    PositiveInt,
+)
 
 
 class DataConfig(BaseModel):
@@ -11,6 +19,7 @@ class DataConfig(BaseModel):
     Attributes:
         data_dir: Root folder for the videos, the frames and the labels.
         videos: YouTube URLs of the card opening videos.
+        max_height: Maximum video height in pixels for the download.
         frame_stride: Number of video frames between two extracted frames.
         kaggle_dataset: Kaggle slug of the labeled bootstrap dataset.
     """
@@ -19,6 +28,7 @@ class DataConfig(BaseModel):
 
     data_dir: Path
     videos: list[HttpUrl]
+    max_height: PositiveInt
     frame_stride: PositiveInt
     kaggle_dataset: str
 
@@ -44,3 +54,28 @@ class TrainConfig(BaseModel):
     batch_size: PositiveInt
     learning_rate: PositiveFloat
     device: str
+
+
+class PrelabelConfig(BaseModel):
+    """Configuration for the pre-labels.
+
+    Attributes:
+        frames_dir: Folder with one `<video_id>/images` folder for each video.
+        weights: Path of the trained detector weights.
+        score_threshold: Minimum score of a predicted box.
+        negative_ratio: Number of frames without a box to export for each frame
+            with a box.
+        batch_size: Number of frames in one prediction step.
+        device: PyTorch device for the prediction, for example `cuda` or `cpu`.
+        out_path: Path of the zip file for the CVAT import.
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    frames_dir: Path
+    weights: Path
+    score_threshold: float = Field(ge=0, le=1)
+    negative_ratio: NonNegativeFloat
+    batch_size: PositiveInt
+    device: str
+    out_path: Path

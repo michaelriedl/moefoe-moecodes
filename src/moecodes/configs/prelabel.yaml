@@ -1,0 +1,7 @@
+frames_dir: data/frames
+weights: ???
+score_threshold: 0.5
+negative_ratio: 0.1
+batch_size: 64
+device: cuda
+out_path: data/cvat/prelabels.zip
