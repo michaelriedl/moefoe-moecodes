@@ -39,3 +39,15 @@ def test_frame_without_code_card_adds_classification_loss():
     losses = model([torch.rand(3, 64, 64)] * 2, [target] * 2)
 
     assert losses["classification"] > 0
+
+
+def test_split_frames_keeps_short_video_in_training(tmp_path):
+    (tmp_path / "a" / "images").mkdir(parents=True)
+    (tmp_path / "a" / "labels").mkdir()
+    (tmp_path / "a" / "images" / "a_00.jpg").touch()
+    (tmp_path / "a" / "labels" / "a_00.txt").write_text("")
+
+    train, val = split_frames(tmp_path, negative_stride=1, val_fraction=0.2)
+
+    assert [p.stem for p in train] == ["a_00"]
+    assert val == []

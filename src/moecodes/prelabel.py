@@ -1,7 +1,6 @@
 """Entry point for the pre-labels that go into CVAT."""
 
 import logging
-import random
 import zipfile
 from itertools import batched
 from pathlib import Path
@@ -62,42 +61,31 @@ def export_cvat(labels: dict[Path, list[str]], out_path: Path) -> None:
 
 @hydra.main(version_base=None, config_path="configs", config_name="prelabel")
 def main(cfg: DictConfig) -> None:
-    """Predict boxes for the extracted frames and export them for CVAT."""
+    """Predict boxes for all extracted frames of one video and export them for CVAT."""
     config = PrelabelConfig.model_validate(OmegaConf.to_container(cfg, resolve=True))
     model = build_model()
     model.load_state_dict(torch.load(config.weights, map_location="cpu"))
     model.to(config.device).eval()
 
-    paths = sorted(config.frames_dir.glob("*/images/*.jpg"))
+    paths = sorted((config.frames_dir / config.video_id / "images").glob("*.jpg"))
     dataset = YoloDataset(paths)
-    positives: dict[Path, list[str]] = {}
-    negatives: list[Path] = []
+    labels: dict[Path, list[str]] = {}
     with torch.no_grad():
         for batch in batched(range(len(paths)), config.batch_size):
             images = [dataset[i][0] for i in batch]
             preds = model([image.to(config.device) for image in images])
             for i, image, pred in zip(batch, images, preds, strict=True):
                 keep = pred["scores"] >= config.score_threshold
-                lines = to_yolo_lines(
+                labels[paths[i]] = to_yolo_lines(
                     {k: v[keep] for k, v in pred.items()},
                     image.shape[2],
                     image.shape[1],
                 )
-                if lines:
-                    positives[paths[i]] = lines
-                else:
-                    negatives.append(paths[i])
 
-    n_negatives = min(len(negatives), round(len(positives) * config.negative_ratio))
-    sampled = random.Random(0).sample(negatives, n_negatives)
-    export_cvat(positives | {path: [] for path in sorted(sampled)}, config.out_path)
+    export_cvat(labels, config.out_path)
+    n_boxes = sum(1 for lines in labels.values() if lines)
     log.info(
-        "%d frames: %d with boxes, %d of %d without boxes exported to %s",
-        len(paths),
-        len(positives),
-        n_negatives,
-        len(negatives),
-        config.out_path,
+        "%d frames, %d with boxes, exported to %s", len(paths), n_boxes, config.out_path
     )
 
 

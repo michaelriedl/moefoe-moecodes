@@ -7,7 +7,6 @@ from pydantic import (
     ConfigDict,
     Field,
     HttpUrl,
-    NonNegativeFloat,
     PositiveFloat,
     PositiveInt,
 )
@@ -38,8 +37,8 @@ class TrainConfig(BaseModel):
         kaggle_dataset: Kaggle handle of the labeled frames, with a version. The
             dataset has one `<video_id>/images` and `<video_id>/labels` folder
             for each video, in the YOLO format.
-        negative_stride: Number of video frames between two used frames without
-            a code card.
+        negative_stride: Number of dataset frames between two used frames
+            without a code card.
         val_fraction: Share of the frames, taken from the end of each video, for
             validation.
         epochs: Number of passes over the training frames.
@@ -64,10 +63,9 @@ class PrelabelConfig(BaseModel):
 
     Attributes:
         frames_dir: Folder with one `<video_id>/images` folder for each video.
+        video_id: YouTube ID of the video to pre-label.
         weights: Path of the trained detector weights.
         score_threshold: Minimum score of a predicted box.
-        negative_ratio: Number of frames without a box to export for each frame
-            with a box.
         batch_size: Number of frames in one prediction step.
         device: PyTorch device for the prediction, for example `cuda` or `cpu`.
         out_path: Path of the zip file for the CVAT import.
@@ -76,9 +74,9 @@ class PrelabelConfig(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     frames_dir: Path
+    video_id: str
     weights: Path
     score_threshold: float = Field(ge=0, le=1)
-    negative_ratio: NonNegativeFloat
     batch_size: PositiveInt
     device: str
     out_path: Path

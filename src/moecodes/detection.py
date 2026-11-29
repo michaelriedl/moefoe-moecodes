@@ -135,9 +135,9 @@ def split_frames(
             if index % negative_stride == 0
             or (image_dir.parent / "labels" / f"{path.stem}.txt").read_text().strip()
         ]
-        n_val = round(len(paths) * val_fraction)
-        train += paths[:-n_val]
-        val += paths[-n_val:]
+        n_train = len(paths) - round(len(paths) * val_fraction)
+        train += paths[:n_train]
+        val += paths[n_train:]
     return train, val
 
 

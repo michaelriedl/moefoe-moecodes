@@ -7,13 +7,16 @@ from pydantic import HttpUrl
 from yt_dlp import YoutubeDL
 
 
-def download_videos(urls: list[HttpUrl], out_dir: Path, max_height: int) -> None:
+def download_videos(urls: list[HttpUrl], out_dir: Path, max_height: int) -> list[Path]:
     """Download the videos without audio. Skip the videos that exist.
 
     Args:
         urls: YouTube URLs of the videos.
         out_dir: Folder for the `<video_id>.<ext>` files.
         max_height: Maximum video height in pixels.
+
+    Returns:
+        The paths of the video files, in the order of the URLs.
     """
     options = {
         "format": f"bv*[height<={max_height}]",
@@ -22,7 +25,7 @@ def download_videos(urls: list[HttpUrl], out_dir: Path, max_height: int) -> None
         "noprogress": True,
     }
     with YoutubeDL(options) as ydl:
-        ydl.download([str(url) for url in urls])
+        return [Path(ydl.prepare_filename(ydl.extract_info(str(url)))) for url in urls]
 
 
 def extract_frames(video_path: Path, out_dir: Path, stride: int) -> None:
