@@ -1,7 +1,14 @@
-kaggle_dataset: michaelriedl/pokemon-code-cards-video-frames/versions/2
-negative_stride: 5
+kaggle_dataset: michaelriedl/pokemon-code-cards-video-frames/versions/3
 val_fraction: 0.2
+positive_fraction: 0.25
+flip_probability: 0.5
+rotate_probability: 0.5
 epochs: 30
 batch_size: 32
 learning_rate: 0.01
+# SGD values of the torchvision SSDLite training recipe.
+momentum: 0.9
+weight_decay: 0.00004
+min_negatives: 30
+num_workers: 4
 device: cuda

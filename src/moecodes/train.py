@@ -9,11 +9,16 @@ import torch
 from hydra.core.hydra_config import HydraConfig
 from omegaconf import DictConfig, OmegaConf
 from torch import nn
-from torch.utils.data import DataLoader
+from torch.utils.data import DataLoader, WeightedRandomSampler
 from torchmetrics.detection import MeanAveragePrecision
 
 from moecodes.config import TrainConfig
-from moecodes.detection import YoloDataset, build_model, split_frames
+from moecodes.detection import (
+    YoloDataset,
+    build_model,
+    sample_weights,
+    split_frames,
+)
 
 log = logging.getLogger(__name__)
 
@@ -44,30 +49,34 @@ def main(cfg: DictConfig) -> None:
     """Train the detector and save its weights in the Hydra output folder."""
     config = TrainConfig.model_validate(OmegaConf.to_container(cfg, resolve=True))
     data_dir = Path(kagglehub.dataset_download(config.kaggle_dataset))
-    train_paths, val_paths = split_frames(
-        data_dir, config.negative_stride, config.val_fraction
-    )
+    train_paths, val_paths = split_frames(data_dir, config.val_fraction)
     log.info(
         "%d training frames, %d validation frames", len(train_paths), len(val_paths)
     )
 
+    sampler = WeightedRandomSampler(
+        sample_weights(train_paths, config.positive_fraction), len(train_paths)
+    )
     train_loader = DataLoader(
-        YoloDataset(train_paths),
+        YoloDataset(train_paths, config.flip_probability, config.rotate_probability),
         batch_size=config.batch_size,
-        shuffle=True,
-        num_workers=4,
+        sampler=sampler,
+        num_workers=config.num_workers,
         collate_fn=collate,
     )
     val_loader = DataLoader(
         YoloDataset(val_paths),
         batch_size=config.batch_size,
-        num_workers=4,
+        num_workers=config.num_workers,
         collate_fn=collate,
     )
 
-    model = build_model().to(config.device)
+    model = build_model(config.min_negatives).to(config.device)
     optimizer = torch.optim.SGD(
-        model.parameters(), lr=config.learning_rate, momentum=0.9, weight_decay=4e-5
+        model.parameters(),
+        lr=config.learning_rate,
+        momentum=config.momentum,
+        weight_decay=config.weight_decay,
     )
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, config.epochs)
 

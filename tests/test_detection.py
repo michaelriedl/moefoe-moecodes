@@ -1,7 +1,8 @@
+import pytest
 import torch
 from PIL import Image
 
-from moecodes.detection import YoloDataset, build_model, split_frames
+from moecodes.detection import YoloDataset, build_model, sample_weights, split_frames
 
 
 def test_dataset_returns_pixel_boxes(tmp_path):
@@ -17,25 +18,56 @@ def test_dataset_returns_pixel_boxes(tmp_path):
     assert target["labels"].tolist() == [1]
 
 
-def test_split_frames_samples_negatives_and_splits_each_video(tmp_path):
+def test_split_frames_takes_validation_from_end_of_each_video(tmp_path):
     for video in ("a", "b"):
         (tmp_path / video / "images").mkdir(parents=True)
-        (tmp_path / video / "labels").mkdir()
-        for i in range(10):
-            (tmp_path / video / "images" / f"{video}_{i:02d}.jpg").touch()
-            text = "0 0.5 0.5 0.2 0.4\n" if i in (3, 7) else ""
-            (tmp_path / video / "labels" / f"{video}_{i:02d}.txt").write_text(text)
+        for i in range(5):
+            (tmp_path / video / "images" / f"{video}_{i}.jpg").touch()
 
-    train, val = split_frames(tmp_path, negative_stride=5, val_fraction=0.5)
+    train, val = split_frames(tmp_path, val_fraction=0.4)
 
-    assert [p.stem for p in train] == ["a_00", "a_03", "b_00", "b_03"]
-    assert [p.stem for p in val] == ["a_05", "a_07", "b_05", "b_07"]
+    assert [p.stem for p in train] == ["a_0", "a_1", "a_2", "b_0", "b_1", "b_2"]
+    assert [p.stem for p in val] == ["a_3", "a_4", "b_3", "b_4"]
 
 
 def test_frame_without_code_card_adds_classification_loss():
-    model = build_model().train()
+    model = build_model(min_negatives=30).train()
     target = {"boxes": torch.zeros(0, 4), "labels": torch.zeros(0, dtype=torch.long)}
 
     losses = model([torch.rand(3, 64, 64)] * 2, [target] * 2)
 
     assert losses["classification"] > 0
+
+
+def test_split_frames_keeps_short_video_in_training(tmp_path):
+    (tmp_path / "a" / "images").mkdir(parents=True)
+    (tmp_path / "a" / "images" / "a_00.jpg").touch()
+
+    train, val = split_frames(tmp_path, val_fraction=0.2)
+
+    assert [p.stem for p in train] == ["a_00"]
+    assert val == []
+
+
+def test_sample_weights_give_positive_fraction(tmp_path):
+    (tmp_path / "images").mkdir()
+    (tmp_path / "labels").mkdir()
+    paths = []
+    for i, text in enumerate(["0 0.5 0.5 0.2 0.4\n", "", "", ""]):
+        paths.append(tmp_path / "images" / f"{i}.jpg")
+        (tmp_path / "labels" / f"{i}.txt").write_text(text)
+
+    weights = sample_weights(paths, positive_fraction=0.25)
+
+    assert weights == pytest.approx([0.25, 0.25, 0.25, 0.25])
+
+
+def test_rotation_moves_boxes_with_frame(tmp_path):
+    (tmp_path / "images").mkdir()
+    (tmp_path / "labels").mkdir()
+    Image.new("RGB", (200, 100)).save(tmp_path / "images" / "a.png")
+    (tmp_path / "labels" / "a.txt").write_text("0 0.25 0.25 0.1 0.2\n")
+
+    _, target = YoloDataset([tmp_path / "images" / "a.png"], rotate_probability=1)[0]
+
+    assert target["boxes"].tolist() == [[140.0, 65.0, 160.0, 85.0]]

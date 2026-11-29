@@ -22,7 +22,7 @@ def load[T: BaseModel](name: str, model: type[T], overrides: list[str]) -> T:
     [
         ("data", DataConfig, []),
         ("train", TrainConfig, []),
-        ("prelabel", PrelabelConfig, ["weights=model.pt"]),
+        ("prelabel", PrelabelConfig, ["weights=model.pt", "video_id=abc"]),
     ],
 )
 def test_default_config_is_valid(name, model, overrides):

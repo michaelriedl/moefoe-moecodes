@@ -1,5 +1,7 @@
-data_dir: data
+videos_dir: data/videos
+frames_dir: data/frames
 videos:
+  - https://youtu.be/10HN3SMforI
   - https://youtu.be/XI9Tpc6BCfs
 max_height: 360
 frame_stride: 5
