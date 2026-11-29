@@ -24,13 +24,14 @@ The export writes `model.onnx`, `anchors.npy` and `model.json` to `outputs/expor
    ```
 
 2. Install NumPy and PyCUDA on the Nano. NumPy 1.19.5 stops with "Illegal instruction" on the
-   Nano, so use 1.19.4. PyCUDA needs the CUDA compiler in the `PATH`.
+   Nano, so use 1.19.4. PyCUDA 2020.1 is the last version that builds for Python 3.6 on the Nano,
+   and it needs the CUDA compiler in the `PATH`.
 
    ```bash
    sudo apt install python3-pip python3-dev
    pip3 install numpy==1.19.4
    export PATH=/usr/local/cuda/bin:$PATH
-   pip3 install pycuda
+   pip3 install pycuda==2020.1
    ```
 
 3. Download the yt-dlp binary for the Nano:
