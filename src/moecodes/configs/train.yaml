@@ -1,4 +1,4 @@
-kaggle_dataset: michaelriedl/pokemon-code-cards-video-frames/versions/2
+kaggle_dataset: michaelriedl/pokemon-code-cards-video-frames/versions/3
 negative_stride: 5
 val_fraction: 0.2
 epochs: 30
