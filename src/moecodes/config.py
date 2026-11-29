@@ -43,7 +43,12 @@ class TrainConfig(BaseModel):
             for each video, in the YOLO format.
         val_fraction: Share of the frames, taken from the end of each video, for
             validation.
-        epochs: Number of passes over the training frames.
+        positive_fraction: Share of the frames with a code card in each epoch.
+        flip_probability: Probability of a horizontal flip of a training frame.
+        rotate_probability: Probability of a 180 degree rotation of a training
+            frame.
+        epochs: Number of epochs. Each epoch draws as many frames as the
+            training set has.
         batch_size: Number of frames in one training step.
         learning_rate: Start learning rate of the SGD optimizer.
         momentum: Momentum of the SGD optimizer.
@@ -58,6 +63,9 @@ class TrainConfig(BaseModel):
 
     kaggle_dataset: str
     val_fraction: float = Field(gt=0, lt=1)
+    positive_fraction: float = Field(gt=0, lt=1)
+    flip_probability: float = Field(ge=0, le=1)
+    rotate_probability: float = Field(ge=0, le=1)
     epochs: PositiveInt
     batch_size: PositiveInt
     learning_rate: PositiveFloat

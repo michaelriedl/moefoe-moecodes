@@ -9,11 +9,16 @@ import torch
 from hydra.core.hydra_config import HydraConfig
 from omegaconf import DictConfig, OmegaConf
 from torch import nn
-from torch.utils.data import DataLoader
+from torch.utils.data import DataLoader, WeightedRandomSampler
 from torchmetrics.detection import MeanAveragePrecision
 
 from moecodes.config import TrainConfig
-from moecodes.detection import YoloDataset, build_model, split_frames
+from moecodes.detection import (
+    YoloDataset,
+    build_model,
+    sample_weights,
+    split_frames,
+)
 
 log = logging.getLogger(__name__)
 
@@ -49,10 +54,13 @@ def main(cfg: DictConfig) -> None:
         "%d training frames, %d validation frames", len(train_paths), len(val_paths)
     )
 
+    sampler = WeightedRandomSampler(
+        sample_weights(train_paths, config.positive_fraction), len(train_paths)
+    )
     train_loader = DataLoader(
-        YoloDataset(train_paths),
+        YoloDataset(train_paths, config.flip_probability, config.rotate_probability),
         batch_size=config.batch_size,
-        shuffle=True,
+        sampler=sampler,
         num_workers=config.num_workers,
         collate_fn=collate,
     )

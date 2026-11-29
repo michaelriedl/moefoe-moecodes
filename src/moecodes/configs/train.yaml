@@ -1,5 +1,8 @@
 kaggle_dataset: michaelriedl/pokemon-code-cards-video-frames/versions/3
 val_fraction: 0.2
+positive_fraction: 0.25
+flip_probability: 0.5
+rotate_probability: 0.5
 epochs: 30
 batch_size: 32
 learning_rate: 0.01

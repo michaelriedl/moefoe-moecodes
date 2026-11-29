@@ -77,16 +77,67 @@ def read_label(image_path: Path) -> str:
     return label_path.read_text() if label_path.exists() else ""
 
 
+def sample_weights(image_paths: list[Path], positive_fraction: float) -> list[float]:
+    """Return sampling weights that give a fixed share of frames with a code card.
+
+    Args:
+        image_paths: Paths of the frames.
+        positive_fraction: Share of the frames with a code card in the samples.
+
+    Returns:
+        One weight for each frame. The weights of the frames with a code card
+        add up to `positive_fraction`, and the other weights add up to the rest.
+
+    Raises:
+        ValueError: If the frames do not include both kinds of frames.
+    """
+    positive = [bool(read_label(path).strip()) for path in image_paths]
+    n_positive = sum(positive)
+    n_negative = len(positive) - n_positive
+    if not n_positive or not n_negative:
+        raise ValueError("The frames must include frames with and without a code card.")
+    return [
+        positive_fraction / n_positive if p else (1 - positive_fraction) / n_negative
+        for p in positive
+    ]
+
+
+def flip(image: Tensor, boxes: Tensor, dims: tuple[int, ...]) -> tuple[Tensor, Tensor]:
+    """Flip a frame and its pixel `xyxy` boxes along the given image dimensions.
+
+    Args:
+        image: Frame with the shape `(channels, height, width)`.
+        boxes: Boxes in pixel `xyxy` format.
+        dims: Image dimensions to flip: 2 is horizontal and 1 is vertical.
+    """
+    _, height, width = image.shape
+    boxes = boxes.clone()
+    if 2 in dims:
+        boxes[:, [0, 2]] = width - boxes[:, [2, 0]]
+    if 1 in dims:
+        boxes[:, [1, 3]] = height - boxes[:, [3, 1]]
+    return image.flip(dims), boxes
+
+
 class YoloDataset(Dataset):
     """Frames and boxes from a folder in the YOLO format."""
 
-    def __init__(self, image_paths: list[Path]) -> None:
+    def __init__(
+        self,
+        image_paths: list[Path],
+        flip_probability: float = 0.0,
+        rotate_probability: float = 0.0,
+    ) -> None:
         """Initialize the dataset.
 
         Args:
             image_paths: Paths of the frames in an `images` folder.
+            flip_probability: Probability of a horizontal flip of a frame.
+            rotate_probability: Probability of a 180 degree rotation of a frame.
         """
         self.image_paths = image_paths
+        self.flip_probability = flip_probability
+        self.rotate_probability = rotate_probability
 
     def __len__(self) -> int:
         """Return the number of frames."""
@@ -112,6 +163,10 @@ class YoloDataset(Dataset):
         scale = torch.tensor([width, height, width, height])
         boxes = box_convert(values[:, 1:] * scale, "cxcywh", "xyxy")
         labels = values[:, 0].long() + 1  # Label 0 is the background.
+        if torch.rand(1).item() < self.flip_probability:
+            image, boxes = flip(image, boxes, (2,))
+        if torch.rand(1).item() < self.rotate_probability:
+            image, boxes = flip(image, boxes, (1, 2))
         return image, {"boxes": boxes, "labels": labels}
 
 
