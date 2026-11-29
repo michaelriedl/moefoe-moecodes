@@ -4,7 +4,7 @@
   "max_gap_seconds": 0.1,
   "jpeg_quality": 95,
   "capture_pipeline": "filesrc location={path} ! qtdemux ! h264parse ! nvv4l2decoder ! nvvidconv ! video/x-raw,format=BGRx ! videoconvert ! video/x-raw,format=BGR ! appsink",
-  "ytdlp": "yt-dlp_linux_aarch64",
+  "ytdlp": "./yt-dlp_linux_aarch64",
   "video_dir": "videos",
   "engine": "model.engine",
   "anchors": "anchors.npy",

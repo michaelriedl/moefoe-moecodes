@@ -66,13 +66,18 @@ def run(video_path: Path, out_dir: Path, detect: Detector, config: dict) -> Path
         The path of the CSV file.
 
     Raises:
-        OSError: If OpenCV cannot open the video.
+        OSError: If OpenCV cannot open or read the video, or cannot save a frame.
         ValueError: If the video has no frame rate.
     """
     capture = open_capture(video_path, config["capture_pipeline"])
     fps = capture.get(cv2.CAP_PROP_FPS)
     if fps <= 0:
         raise ValueError(f"The video {video_path} has no frame rate.")
+    # Read the first frame before the earlier output is deleted. A capture can
+    # open and give no frames, for example if the decoder is missing.
+    ok, frame = capture.read()
+    if not ok:
+        raise OSError(f"OpenCV cannot read a frame of the video {video_path}.")
 
     video_id = video_path.stem
     video_dir = out_dir / video_id
@@ -85,18 +90,17 @@ def run(video_path: Path, out_dir: Path, detect: Detector, config: dict) -> Path
     jpeg_options = [cv2.IMWRITE_JPEG_QUALITY, config["jpeg_quality"]]
     start = time.monotonic()
     frame_index = 0
-    while True:
-        ok, frame = capture.read()
-        if not ok:
-            break
+    while ok:
         boxes, scores = detect(frame)
         if len(boxes):
             frames.append(frame_index)
             name = f"{video_id}_{frame_index:06d}.jpg"
-            cv2.imwrite(str(frames_dir / name), frame, jpeg_options)
+            if not cv2.imwrite(str(frames_dir / name), frame, jpeg_options):
+                raise OSError(f"OpenCV cannot save the frame {frames_dir / name}.")
             for box, score in zip(boxes, scores):
                 detections.append((frame_index, box, score))
         frame_index += 1
+        ok, frame = capture.read()
     capture.release()
     elapsed = time.monotonic() - start
 

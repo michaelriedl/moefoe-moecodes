@@ -20,15 +20,22 @@ class TrtEngine:
 
         Args:
             engine_path: Path of the engine that `trtexec` built.
+
+        Raises:
+            ValueError: If the engine does not have the binding names of the export.
         """
-        logger = trt.Logger(trt.Logger.WARNING)
-        with open(str(engine_path), "rb") as file, trt.Runtime(logger) as runtime:
-            self.engine = runtime.deserialize_cuda_engine(file.read())
+        # The runtime must live longer than the engine, so the object keeps both.
+        self.logger = trt.Logger(trt.Logger.WARNING)
+        self.runtime = trt.Runtime(self.logger)
+        with open(str(engine_path), "rb") as file:
+            self.engine = self.runtime.deserialize_cuda_engine(file.read())
         self.context = self.engine.create_execution_context()
         self.buffers = {}  # Host and device buffer for each binding name.
         bindings = [0] * self.engine.num_bindings
         for name in [INPUT_NAME] + OUTPUT_NAMES:
             index = self.engine.get_binding_index(name)
+            if index < 0:
+                raise ValueError(f"The engine has no binding with the name {name}.")
             shape = tuple(self.engine.get_binding_shape(index))
             dtype = trt.nptype(self.engine.get_binding_dtype(index))
             host = cuda.pagelocked_empty(shape, dtype)

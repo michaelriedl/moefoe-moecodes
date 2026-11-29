@@ -89,3 +89,20 @@ def test_run_replaces_earlier_output(video, tmp_path):
 def test_run_raises_when_video_does_not_open(tmp_path):
     with pytest.raises(OSError):
         run(tmp_path / "missing.avi", tmp_path / "out", fake_detect(set()), CONFIG)
+
+
+def test_run_raises_and_keeps_output_when_video_has_no_frames(video, tmp_path):
+    out = tmp_path / "out"
+    run(video, out, fake_detect({2}), CONFIG)
+    empty = tmp_path / "clip.avi"
+    writer = cv2.VideoWriter(str(empty), cv2.VideoWriter_fourcc(*"MJPG"), FPS, (64, 48))
+    writer.release()
+    with pytest.raises(OSError):
+        run(empty, out, fake_detect(set()), CONFIG)
+    assert frame_names(out) == ["clip_000002.jpg"]
+
+
+def test_run_raises_when_frame_cannot_be_saved(video, tmp_path, monkeypatch):
+    monkeypatch.setattr(cv2, "imwrite", lambda *args: False)
+    with pytest.raises(OSError):
+        run(video, tmp_path / "out", fake_detect({2}), CONFIG)

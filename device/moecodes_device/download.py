@@ -31,6 +31,7 @@ def download(url: str, out_dir: Path, max_height: int, ytdlp: str) -> Path:
             f"bv*[height<={max_height}][vcodec^=avc1]",
             "-S",
             "res,fps",
+            "--no-playlist",
             "--print",
             "after_move:filepath",
             "-o",
