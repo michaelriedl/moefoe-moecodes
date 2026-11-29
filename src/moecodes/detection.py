@@ -194,7 +194,7 @@ def split_frames(data_dir: Path, val_fraction: float) -> tuple[list[Path], list[
     return train, val
 
 
-def build_model(min_negatives: int = 0) -> nn.Module:
+def build_model(min_negatives: int = 0) -> MinNegativesSSD:
     """Build an SSDLite detector with COCO weights and a new class head.
 
     Args:

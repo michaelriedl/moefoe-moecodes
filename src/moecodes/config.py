@@ -98,3 +98,17 @@ class PrelabelConfig(BaseModel):
     batch_size: PositiveInt
     device: str
     out_path: Path
+
+
+class ExportConfig(BaseModel):
+    """Configuration for the ONNX export of the detector.
+
+    Attributes:
+        weights: Path of the trained detector weights.
+        opset: ONNX opset version.
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    weights: Path
+    opset: PositiveInt
