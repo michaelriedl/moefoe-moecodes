@@ -26,7 +26,13 @@ uv run pytest                     # Run the tests.
 uv run python -m moecodes.data    # Run the data pipeline.
 uv run python -m moecodes.train   # Train the detector.
 uv run python -m moecodes.prelabel weights=<model.pt> video_id=<id>   # Export CVAT pre-labels.
+uv run python scripts/add_cvat_video.py <export.zip> data/frames/<id> data/kaggle-dataset/frames
+                                  # Add a checked CVAT task to the dataset folder.
+uvx --with six kaggle datasets version -p data/kaggle-dataset -r zip -m <msg>
+                                  # Upload a new dataset version.
 ```
+
+See `README.md` for the order of the steps.
 
 The `cpu` and `cu132` extras select the PyTorch build. Install one of them.
 CI uses the `cpu` extra.

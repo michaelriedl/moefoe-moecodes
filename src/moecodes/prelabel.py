@@ -16,6 +16,7 @@ from moecodes.detection import YoloDataset, build_model
 
 log = logging.getLogger(__name__)
 
+# The label name must match the label of the CVAT project.
 CVAT_DATA_YAML = "path: ./\ntrain: train.txt\nnames:\n  0: code_card\n"
 
 
@@ -67,7 +68,7 @@ def main(cfg: DictConfig) -> None:
     model.load_state_dict(torch.load(config.weights, map_location="cpu"))
     model.to(config.device).eval()
 
-    paths = sorted((config.frames_dir / config.video_id / "images").glob("*.jpg"))
+    paths = sorted((config.data.frames_dir / config.video_id / "images").glob("*.jpg"))
     dataset = YoloDataset(paths)
     labels: dict[Path, list[str]] = {}
     with torch.no_grad():
@@ -83,9 +84,12 @@ def main(cfg: DictConfig) -> None:
                 )
 
     export_cvat(labels, config.out_path)
-    n_boxes = sum(1 for lines in labels.values() if lines)
+    n_frames_with_boxes = sum(1 for lines in labels.values() if lines)
     log.info(
-        "%d frames, %d with boxes, exported to %s", len(paths), n_boxes, config.out_path
+        "%d frames, %d with boxes, exported to %s",
+        len(paths),
+        n_frames_with_boxes,
+        config.out_path,
     )
 
 

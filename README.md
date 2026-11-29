@@ -1,2 +1,27 @@
 # moefoe-moecodes
+
 Object detection deep learning model for detecting Pokemon TCG code cards.
+
+## Data
+
+The labeled frames are in the Kaggle dataset
+[`michaelriedl/pokemon-code-cards-video-frames`](https://www.kaggle.com/datasets/michaelriedl/pokemon-code-cards-video-frames).
+Each video in the dataset has every extracted frame (`frame_stride` in `data.yaml`), and each frame has
+a checked YOLO label file.
+
+Do these steps to add a video:
+
+1. Add the YouTube URL to `videos` in `src/moecodes/configs/data.yaml`.
+2. Download the videos and extract the frames:
+   `uv run python -m moecodes.data`
+3. Make pre-labels for all frames of the new video:
+   `uv run python -m moecodes.prelabel weights=<model.pt> video_id=<id>`
+4. Import `data/cvat/<id>.zip` into the CVAT project in the "Ultralytics YOLO Detection 1.0" format.
+5. Check and correct the boxes of all frames in CVAT.
+6. Export the CVAT task in the "Ultralytics YOLO Detection 1.0" format, without images.
+7. Put the frames and the labels in the dataset folder:
+   `uv run python scripts/add_cvat_video.py <export.zip> data/frames/<id> data/kaggle-dataset/frames`
+8. Upload a new dataset version:
+   `uvx --with six kaggle datasets version -p data/kaggle-dataset -r zip -m <msg>`
+9. Set the new version in `kaggle_dataset` in `src/moecodes/configs/train.yaml`, and train:
+   `uv run python -m moecodes.train`

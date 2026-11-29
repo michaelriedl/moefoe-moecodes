@@ -11,11 +11,9 @@ from moecodes.video import download_videos, extract_frames
 def main(cfg: DictConfig) -> None:
     """Validate the data configuration and run the data pipeline."""
     config = DataConfig.model_validate(OmegaConf.to_container(cfg, resolve=True))
-    video_paths = download_videos(
-        config.videos, config.data_dir / "videos", config.max_height
-    )
+    video_paths = download_videos(config.videos, config.videos_dir, config.max_height)
     for video_path in video_paths:
-        extract_frames(video_path, config.data_dir / "frames", config.frame_stride)
+        extract_frames(video_path, config.frames_dir, config.frame_stride)
 
 
 if __name__ == "__main__":

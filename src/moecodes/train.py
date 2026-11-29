@@ -44,9 +44,7 @@ def main(cfg: DictConfig) -> None:
     """Train the detector and save its weights in the Hydra output folder."""
     config = TrainConfig.model_validate(OmegaConf.to_container(cfg, resolve=True))
     data_dir = Path(kagglehub.dataset_download(config.kaggle_dataset))
-    train_paths, val_paths = split_frames(
-        data_dir, config.negative_stride, config.val_fraction
-    )
+    train_paths, val_paths = split_frames(data_dir, config.val_fraction)
     log.info(
         "%d training frames, %d validation frames", len(train_paths), len(val_paths)
     )

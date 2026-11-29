@@ -1,4 +1,7 @@
-frames_dir: data/frames
+defaults:
+  - data@data
+  - _self_
+
 video_id: ???
 weights: ???
 score_threshold: 0.5

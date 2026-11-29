@@ -115,33 +115,24 @@ class YoloDataset(Dataset):
         return image, {"boxes": boxes, "labels": labels}
 
 
-def split_frames(
-    data_dir: Path, negative_stride: int, val_fraction: float
-) -> tuple[list[Path], list[Path]]:
-    """Select the frames and split them into a training set and a validation set.
+def split_frames(data_dir: Path, val_fraction: float) -> tuple[list[Path], list[Path]]:
+    """Split the frames into a training set and a validation set.
 
-    The function keeps all frames with a code card and every n-th frame without
-    one. The frames next to each other in a video are almost the same, so the
-    split keeps the order of the frames: the validation set is the end of each
-    video and does not overlap the training set.
+    The frames next to each other in a video are almost the same, so the split
+    keeps the order of the frames: the validation set is the end of each video
+    and does not overlap the training set.
 
     Args:
         data_dir: Folder with one `<video_id>/images` and `<video_id>/labels`
             folder for each video.
-        negative_stride: Number of video frames between two kept frames without
-            a code card.
-        val_fraction: Share of the kept frames of each video for validation.
+        val_fraction: Share of the frames of each video for validation.
 
     Returns:
         The training frames and the validation frames.
     """
     train, val = [], []
     for image_dir in sorted(data_dir.glob("*/images")):
-        paths = [
-            path
-            for index, path in enumerate(sorted(image_dir.glob("*.jpg")))
-            if index % negative_stride == 0 or read_label(path).strip()
-        ]
+        paths = sorted(image_dir.glob("*.jpg"))
         n_train = len(paths) - round(len(paths) * val_fraction)
         train += paths[:n_train]
         val += paths[n_train:]

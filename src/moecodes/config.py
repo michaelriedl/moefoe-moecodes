@@ -18,15 +18,17 @@ class DataConfig(BaseModel):
     """Configuration for the data pipeline.
 
     Attributes:
-        data_dir: Root folder for the videos and the frames.
-        videos: YouTube URLs of the card opening videos to pre-label.
+        videos_dir: Folder for the downloaded videos.
+        frames_dir: Folder with one `<video_id>/images` folder for each video.
+        videos: YouTube URLs of the card opening videos.
         max_height: Maximum video height in pixels for the download.
         frame_stride: Number of video frames between two extracted frames.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    data_dir: Path
+    videos_dir: Path
+    frames_dir: Path
     videos: list[HttpUrl]
     max_height: PositiveInt
     frame_stride: PositiveInt
@@ -39,8 +41,6 @@ class TrainConfig(BaseModel):
         kaggle_dataset: Kaggle handle of the labeled frames, with a version. The
             dataset has one `<video_id>/images` and `<video_id>/labels` folder
             for each video, in the YOLO format.
-        negative_stride: Number of dataset frames between two used frames
-            without a code card.
         val_fraction: Share of the frames, taken from the end of each video, for
             validation.
         epochs: Number of passes over the training frames.
@@ -57,7 +57,6 @@ class TrainConfig(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     kaggle_dataset: str
-    negative_stride: PositiveInt
     val_fraction: float = Field(gt=0, lt=1)
     epochs: PositiveInt
     batch_size: PositiveInt
@@ -73,7 +72,7 @@ class PrelabelConfig(BaseModel):
     """Configuration for the pre-labels.
 
     Attributes:
-        frames_dir: Folder with one `<video_id>/images` folder for each video.
+        data: Configuration of the data pipeline that extracted the frames.
         video_id: YouTube ID of the video to pre-label.
         weights: Path of the trained detector weights.
         score_threshold: Minimum score of a predicted box.
@@ -84,7 +83,7 @@ class PrelabelConfig(BaseModel):
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    frames_dir: Path
+    data: DataConfig
     video_id: str
     weights: Path
     score_threshold: float = Field(ge=0, le=1)
