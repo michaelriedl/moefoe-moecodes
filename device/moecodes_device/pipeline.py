@@ -1,0 +1,129 @@
+"""Detection of the code cards in all frames of one video."""
+
+import csv
+import logging
+import shutil
+import time
+from pathlib import Path
+from typing import Callable, Tuple
+
+import cv2
+import numpy as np
+
+from moecodes_device.sightings import group_sightings
+
+log = logging.getLogger(__name__)
+
+CSV_COLUMNS = [
+    "video_id",
+    "sighting",
+    "frame",
+    "time_s",
+    "x1",
+    "y1",
+    "x2",
+    "y2",
+    "score",
+]
+
+Detector = Callable[[np.ndarray], Tuple[np.ndarray, np.ndarray]]
+
+
+def open_capture(path: Path, pipeline: str) -> cv2.VideoCapture:
+    """Open a video file for decoding.
+
+    Args:
+        path: Path of the video file.
+        pipeline: GStreamer pipeline with a `{path}` field. If it is empty,
+            OpenCV selects the decoder.
+
+    Raises:
+        OSError: If OpenCV cannot open the video.
+    """
+    if pipeline:
+        capture = cv2.VideoCapture(pipeline.format(path=path), cv2.CAP_GSTREAMER)
+    else:
+        capture = cv2.VideoCapture(str(path))
+    if not capture.isOpened():
+        raise OSError(f"OpenCV cannot open the video {path}.")
+    return capture
+
+
+def run(video_path: Path, out_dir: Path, detect: Detector, config: dict) -> Path:
+    """Save the frames with a code card and write their boxes to a CSV file.
+
+    The function replaces the output of an earlier run on the same video.
+
+    Args:
+        video_path: Path of the video file. Its name is the video ID.
+        out_dir: Folder for the `<video_id>/frames` folder and the
+            `<video_id>/detections.csv` file.
+        detect: Function that returns the boxes in `xyxy` frame pixels and the
+            scores of the code cards in a BGR frame.
+        config: Device configuration from `config.json`.
+
+    Returns:
+        The path of the CSV file.
+
+    Raises:
+        OSError: If OpenCV cannot open the video.
+        ValueError: If the video has no frame rate.
+    """
+    capture = open_capture(video_path, config["capture_pipeline"])
+    fps = capture.get(cv2.CAP_PROP_FPS)
+    if fps <= 0:
+        raise ValueError(f"The video {video_path} has no frame rate.")
+
+    video_id = video_path.stem
+    video_dir = out_dir / video_id
+    shutil.rmtree(str(video_dir), ignore_errors=True)
+    frames_dir = video_dir / "frames"
+    frames_dir.mkdir(parents=True)
+
+    detections = []  # (frame, box, score) for each box.
+    frames = []  # Number of each frame with a code card.
+    jpeg_options = [cv2.IMWRITE_JPEG_QUALITY, config["jpeg_quality"]]
+    start = time.monotonic()
+    frame_index = 0
+    while True:
+        ok, frame = capture.read()
+        if not ok:
+            break
+        boxes, scores = detect(frame)
+        if len(boxes):
+            frames.append(frame_index)
+            name = f"{video_id}_{frame_index:06d}.jpg"
+            cv2.imwrite(str(frames_dir / name), frame, jpeg_options)
+            for box, score in zip(boxes, scores):
+                detections.append((frame_index, box, score))
+        frame_index += 1
+    capture.release()
+    elapsed = time.monotonic() - start
+
+    times = [frame / fps for frame in frames]
+    sightings = group_sightings(times, config["max_gap_seconds"])
+    sighting_of_frame = dict(zip(frames, sightings))
+    csv_path = video_dir / "detections.csv"
+    with open(str(csv_path), "w", newline="") as file:
+        writer = csv.writer(file)
+        writer.writerow(CSV_COLUMNS)
+        for frame, box, score in detections:
+            writer.writerow(
+                [
+                    video_id,
+                    sighting_of_frame[frame],
+                    frame,
+                    f"{frame / fps:.4f}",
+                ]
+                + [f"{v:.1f}" for v in box]
+                + [f"{score:.4f}"]
+            )
+
+    log.info(
+        "%d frames in %.1f s (%.1f frames/s), %d sightings",
+        frame_index,
+        elapsed,
+        frame_index / elapsed if elapsed else 0.0,
+        len(set(sightings)),
+    )
+    return csv_path
