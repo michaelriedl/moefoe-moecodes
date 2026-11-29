@@ -19,7 +19,6 @@ from torchvision.ops import box_convert
 from torchvision.transforms.functional import pil_to_tensor
 
 NUM_CLASSES = 2  # Background and code card.
-MIN_NEGATIVES = 30
 
 
 class MinNegativesSSD(SSD):
@@ -27,8 +26,10 @@ class MinNegativesSSD(SSD):
 
     The SSD hard negative mining keeps 3 negative anchors for each positive
     anchor of a frame. A frame without a code card then adds no loss. This class
-    keeps at least `MIN_NEGATIVES` negative anchors for each frame.
+    keeps at least `min_negatives` negative anchors for each frame.
     """
+
+    min_negatives: int
 
     def compute_loss(
         self,
@@ -58,7 +59,7 @@ class MinNegativesSSD(SSD):
         negative_loss = cls_loss.clone()
         negative_loss[foreground] = -float("inf")
         rank = negative_loss.argsort(1, descending=True).argsort(1)
-        background = rank < num_negative.clamp(min=MIN_NEGATIVES)
+        background = rank < num_negative.clamp(min=self.min_negatives)
 
         num_foreground = max(1, int(foreground.sum()))
         classification = cls_loss[foreground].sum() + cls_loss[background].sum()
@@ -66,12 +67,18 @@ class MinNegativesSSD(SSD):
         return losses
 
 
-class YoloDataset(Dataset):
-    """Frames and boxes from a folder in the YOLO format.
+def read_label(image_path: Path) -> str:
+    """Return the YOLO label text of a frame.
 
-    The labels of frame `images/<name>.jpg` are in `labels/<name>.txt`. A frame
-    without a label file has no boxes.
+    The label of `images/<name>.jpg` is `labels/<name>.txt`. A frame without a
+    label file has no boxes.
     """
+    label_path = image_path.parent.parent / "labels" / f"{image_path.stem}.txt"
+    return label_path.read_text() if label_path.exists() else ""
+
+
+class YoloDataset(Dataset):
+    """Frames and boxes from a folder in the YOLO format."""
 
     def __init__(self, image_paths: list[Path]) -> None:
         """Initialize the dataset.
@@ -96,14 +103,15 @@ class YoloDataset(Dataset):
         image = pil_to_tensor(Image.open(path).convert("RGB")).float() / 255
         _, height, width = image.shape
 
-        label_path = path.parent.parent / "labels" / f"{path.stem}.txt"
-        text = label_path.read_text() if label_path.exists() else ""
-        rows = [[float(v) for v in line.split()] for line in text.splitlines()]
+        rows = [
+            [float(v) for v in line.split()] for line in read_label(path).splitlines()
+        ]
+        # Each row is the class and the box `x_center y_center width height`.
         values = torch.tensor(rows, dtype=torch.float32).reshape(-1, 5)
 
         scale = torch.tensor([width, height, width, height])
         boxes = box_convert(values[:, 1:] * scale, "cxcywh", "xyxy")
-        labels = values[:, 0].long() + 1
+        labels = values[:, 0].long() + 1  # Label 0 is the background.
         return image, {"boxes": boxes, "labels": labels}
 
 
@@ -132,8 +140,7 @@ def split_frames(
         paths = [
             path
             for index, path in enumerate(sorted(image_dir.glob("*.jpg")))
-            if index % negative_stride == 0
-            or (image_dir.parent / "labels" / f"{path.stem}.txt").read_text().strip()
+            if index % negative_stride == 0 or read_label(path).strip()
         ]
         n_train = len(paths) - round(len(paths) * val_fraction)
         train += paths[:n_train]
@@ -141,19 +148,26 @@ def split_frames(
     return train, val
 
 
-def build_model() -> nn.Module:
+def build_model(min_negatives: int = 0) -> nn.Module:
     """Build an SSDLite detector with COCO weights and a new class head.
 
-    The detector uses the loss of `MinNegativesSSD`.
+    Args:
+        min_negatives: Minimum number of negative anchors for each frame in the
+            training loss of `MinNegativesSSD`. The prediction does not use it.
     """
+    # torchmetrics MeanAveragePrecision uses at most 100 detections per frame.
     model = ssdlite320_mobilenet_v3_large(
         weights=SSDLite320_MobileNet_V3_Large_Weights.COCO_V1, detections_per_img=100
     )
     model.head.classification_head = SSDLiteClassificationHead(
-        in_channels=det_utils.retrieve_out_channels(model.backbone, (320, 320)),
+        in_channels=det_utils.retrieve_out_channels(
+            model.backbone, model.transform.fixed_size
+        ),
         num_anchors=model.anchor_generator.num_anchors_per_location(),
         num_classes=NUM_CLASSES,
+        # The same norm layer as in the torchvision SSDLite builder.
         norm_layer=partial(nn.BatchNorm2d, eps=0.001, momentum=0.03),
     )
     model.__class__ = MinNegativesSSD
+    model.min_negatives = min_negatives
     return model

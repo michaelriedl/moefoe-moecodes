@@ -33,7 +33,7 @@ def test_split_frames_samples_negatives_and_splits_each_video(tmp_path):
 
 
 def test_frame_without_code_card_adds_classification_loss():
-    model = build_model().train()
+    model = build_model(min_negatives=30).train()
     target = {"boxes": torch.zeros(0, 4), "labels": torch.zeros(0, dtype=torch.long)}
 
     losses = model([torch.rand(3, 64, 64)] * 2, [target] * 2)

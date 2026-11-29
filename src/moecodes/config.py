@@ -7,6 +7,8 @@ from pydantic import (
     ConfigDict,
     Field,
     HttpUrl,
+    NonNegativeFloat,
+    NonNegativeInt,
     PositiveFloat,
     PositiveInt,
 )
@@ -44,6 +46,11 @@ class TrainConfig(BaseModel):
         epochs: Number of passes over the training frames.
         batch_size: Number of frames in one training step.
         learning_rate: Start learning rate of the SGD optimizer.
+        momentum: Momentum of the SGD optimizer.
+        weight_decay: Weight decay of the SGD optimizer.
+        min_negatives: Minimum number of negative anchors for each frame in the
+            classification loss.
+        num_workers: Number of processes that load the frames.
         device: PyTorch device for the training, for example `cuda` or `cpu`.
     """
 
@@ -55,6 +62,10 @@ class TrainConfig(BaseModel):
     epochs: PositiveInt
     batch_size: PositiveInt
     learning_rate: PositiveFloat
+    momentum: float = Field(ge=0, lt=1)
+    weight_decay: NonNegativeFloat
+    min_negatives: NonNegativeInt
+    num_workers: NonNegativeInt
     device: str
 
 

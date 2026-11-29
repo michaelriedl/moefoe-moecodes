@@ -55,19 +55,22 @@ def main(cfg: DictConfig) -> None:
         YoloDataset(train_paths),
         batch_size=config.batch_size,
         shuffle=True,
-        num_workers=4,
+        num_workers=config.num_workers,
         collate_fn=collate,
     )
     val_loader = DataLoader(
         YoloDataset(val_paths),
         batch_size=config.batch_size,
-        num_workers=4,
+        num_workers=config.num_workers,
         collate_fn=collate,
     )
 
-    model = build_model().to(config.device)
+    model = build_model(config.min_negatives).to(config.device)
     optimizer = torch.optim.SGD(
-        model.parameters(), lr=config.learning_rate, momentum=0.9, weight_decay=4e-5
+        model.parameters(),
+        lr=config.learning_rate,
+        momentum=config.momentum,
+        weight_decay=config.weight_decay,
     )
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, config.epochs)
 

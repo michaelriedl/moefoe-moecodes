@@ -32,7 +32,7 @@ def to_yolo_lines(prediction: dict[str, Tensor], width: int, height: int) -> lis
     """
     scale = torch.tensor([width, height, width, height])
     boxes = box_convert(prediction["boxes"].cpu(), "xyxy", "cxcywh") / scale
-    labels = prediction["labels"].cpu() - 1
+    labels = prediction["labels"].cpu() - 1  # Model label 0 is the background.
     return [
         f"{label} " + " ".join(f"{v:.6f}" for v in box)
         for label, box in zip(labels.tolist(), boxes.tolist(), strict=True)
