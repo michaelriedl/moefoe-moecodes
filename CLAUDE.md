@@ -30,6 +30,8 @@ uv run python scripts/add_cvat_video.py <export.zip> data/frames/<id> data/kaggl
                                   # Add a checked CVAT task to the dataset folder.
 uvx --with six kaggle datasets version -p data/kaggle-dataset -r zip -m <msg>
                                   # Upload a new dataset version.
+uv run python -m moecodes.export weights=<model.pt>   # Export the detector to ONNX for the Nano.
+python3 -m moecodes_device <url> --out-dir output   # Run on the Nano, in the device folder.
 ```
 
 See `README.md` for the order of the steps.
