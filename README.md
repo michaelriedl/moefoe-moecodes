@@ -26,6 +26,26 @@ Do these steps to add a video:
 9. Set the new version in `kaggle_dataset` in `src/moecodes/configs/train.yaml`, and train:
    `uv run python -m moecodes.train`
 
+## Code reader data
+
+The code reader needs the checked codes and the code line polygons of each video.
+Do these steps to add a video:
+
+1. Download the 720p video:
+   `uv run yt-dlp -f "bv*[height<=720][vcodec^=avc1]" -S res,fps --no-playlist -o "data/videos720/%(id)s.%(ext)s" <url>`
+2. Run the detector on the video: `scripts/detect_onnx.py <video> data/codes <export_dir>`
+3. Propose the codes: `uv run --script scripts/propose_codes.py data/codes/<id>`
+4. Check `data/codes/<id>/proposed_codes.csv` with the sheets. Use the `kind` values `code`,
+   `unreadable` and `no_card`. Only a `code` row has a code.
+5. Label the `code_line` polygons in CVAT. Draw a polygon on each frame where the code line is in view.
+   Start at the top-left corner of the text and follow the reading order. Set `readable` only when you
+   can read all 13 characters.
+6. Export the CVAT task in the "CVAT for images 1.1" format.
+7. Put the data in the dataset folder:
+   `uv run python scripts/add_code_video.py <export.zip> data/codes/<id> data/code-dataset/frames`
+8. Upload a new version of the private dataset:
+   `uvx --with six kaggle datasets version -p data/code-dataset -r zip -m <msg>`
+
 ## Deployment
 
 The detector runs on the Jetson Nano 2GB developer kit. It takes a YouTube URL and writes the frames
