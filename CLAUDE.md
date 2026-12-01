@@ -42,6 +42,8 @@ uv run --extra cpu python -m moecodes.export_reader corner_dir=<run> reader_dir=
                                   # Export the code reader to ONNX for the Nano.
 uv run --extra cpu python scripts/read_onnx.py <video_out_dir> <export_dir>
                                   # Read the codes of one detector output folder on the workstation.
+uv run --extra cpu python scripts/evaluate_codes.py <video_out_dir> data/code-dataset/frames <val_fraction>
+                                  # Compare the read codes with the checked codes.
 python3 -m moecodes_device <url> --out-dir output   # Run on the Nano, in the device folder.
 python3 -m moecodes_device.read output/<id>         # Run only the read stage on the Nano.
 ```

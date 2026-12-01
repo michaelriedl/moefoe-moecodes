@@ -55,6 +55,13 @@ Do these steps for each new video, before step 5:
 3. Import the zip file into the CVAT task. Use the "CVAT 1.1" format.
 4. Correct the polygons. Set `readable` as in step 5.
 
+To test the code reader, read the validation videos and compare the codes with the checked codes:
+
+1. Read the codes of one detector output folder:
+   `uv run --extra cpu python scripts/read_onnx.py <video_out_dir> <export_dir>`
+2. Compare the codes with the checked codes. Use the `val_fraction` of the training run:
+   `uv run --extra cpu python scripts/evaluate_codes.py <video_out_dir> data/code-dataset/frames <val_fraction>`
+
 ## Deployment
 
 The detector and the code reader run on the Jetson Nano 2GB developer kit. The program takes a
