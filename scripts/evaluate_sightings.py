@@ -1,11 +1,12 @@
 """Compare the sightings of the device with the labels of the dataset.
 
 Only the validation frames of each video count (the last `val_fraction` of the
-frames in `train.yaml`), because the model trained on the other frames.
+frames), because the model trained on the other frames. Use the `val_fraction`
+of the training run.
 
 Usage:
     uv run python scripts/evaluate_sightings.py <detections.csv> \
-        data/kaggle-dataset/frames data/videos
+        data/kaggle-dataset/frames data/videos <val_fraction>
 """
 
 import csv
@@ -14,10 +15,8 @@ import sys
 from pathlib import Path
 
 import cv2
-from omegaconf import OmegaConf
 
-import moecodes
-from moecodes.detection import read_label, split_frames
+from moecodes.dataset import read_label, split_frames
 
 
 def evaluate(
@@ -57,7 +56,9 @@ def evaluate(
     }
 
 
-def main(csv_path: Path, dataset_dir: Path, videos_dir: Path) -> None:
+def main(
+    csv_path: Path, dataset_dir: Path, videos_dir: Path, val_fraction: float
+) -> None:
     """Print the evaluation of each video in a `detections.csv` file.
 
     Args:
@@ -65,14 +66,14 @@ def main(csv_path: Path, dataset_dir: Path, videos_dir: Path) -> None:
         dataset_dir: Folder with one `<video_id>/images` and `<video_id>/labels`
             folder for each video.
         videos_dir: Folder with the source videos of the dataset frames.
+        val_fraction: Share of the frames of each video for validation.
 
     Raises:
         FileNotFoundError: If a video with validation frames has no source video.
     """
     with csv_path.open() as file:
         rows = list(csv.DictReader(file))
-    config = OmegaConf.load(Path(moecodes.__file__).parent / "configs" / "train.yaml")
-    _, val_paths = split_frames(dataset_dir, config.val_fraction)
+    _, val_paths = split_frames(dataset_dir, val_fraction)
 
     for video_id in sorted({row["video_id"] for row in rows}):
         paths = [p for p in val_paths if p.parent.parent.name == video_id]
@@ -106,4 +107,4 @@ def main(csv_path: Path, dataset_dir: Path, videos_dir: Path) -> None:
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3]))
+    main(Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3]), float(sys.argv[4]))

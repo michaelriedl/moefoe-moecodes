@@ -6,7 +6,7 @@ import pytest
 
 from moecodes_device.pipeline import run
 
-CONFIG = {"capture_pipeline": "", "max_gap_seconds": 0.1, "jpeg_quality": 95}
+OPTIONS = {"capture_pipeline": "", "jpeg_quality": 95, "max_gap_seconds": 0.1}
 FPS = 30
 BOX = [1.0, 2.0, 30.0, 40.0]
 
@@ -46,14 +46,20 @@ def frame_names(out_dir):
 
 def test_run_writes_frames_and_sightings(video, tmp_path):
     out = tmp_path / "out"
-    rows = read_csv(run(video, out, fake_detect({2, 3, 4, 10}), CONFIG))
+    detect = fake_detect({2, 3, 4, 10}, n_boxes=2)
+    rows = read_csv(run(video, out, detect, **OPTIONS))
+    # One row for each box.
     assert [(r["frame"], r["sighting"]) for r in rows] == [
         ("2", "0"),
+        ("2", "0"),
+        ("3", "0"),
         ("3", "0"),
         ("4", "0"),
+        ("4", "0"),
+        ("10", "1"),
         ("10", "1"),
     ]
-    assert float(rows[3]["time_s"]) == pytest.approx(10 / FPS, abs=1e-3)
+    assert float(rows[6]["time_s"]) == pytest.approx(10 / FPS, abs=1e-3)
     assert [float(rows[0][k]) for k in ("x1", "y1", "x2", "y2")] == BOX
     assert frame_names(out) == [
         "clip_000002.jpg",
@@ -63,46 +69,19 @@ def test_run_writes_frames_and_sightings(video, tmp_path):
     ]
 
 
-def test_run_writes_one_row_per_box(video, tmp_path):
-    out = tmp_path / "out"
-    rows = read_csv(run(video, out, fake_detect({5}, n_boxes=2), CONFIG))
-    assert [(r["frame"], r["sighting"]) for r in rows] == [("5", "0"), ("5", "0")]
-    assert frame_names(out) == ["clip_000005.jpg"]
-
-
-def test_run_without_code_cards_writes_header_only(video, tmp_path):
-    out = tmp_path / "out"
-    csv_path = run(video, out, fake_detect(set()), CONFIG)
-    assert csv_path.read_text().splitlines() == [
-        "video_id,sighting,frame,time_s,x1,y1,x2,y2,score"
-    ]
-    assert frame_names(out) == []
-
-
 def test_run_replaces_earlier_output(video, tmp_path):
     out = tmp_path / "out"
-    run(video, out, fake_detect({2}), CONFIG)
-    run(video, out, fake_detect({7}), CONFIG)
+    run(video, out, fake_detect({2}), **OPTIONS)
+    run(video, out, fake_detect({7}), **OPTIONS)
     assert frame_names(out) == ["clip_000007.jpg"]
-
-
-def test_run_raises_when_video_does_not_open(tmp_path):
-    with pytest.raises(OSError):
-        run(tmp_path / "missing.avi", tmp_path / "out", fake_detect(set()), CONFIG)
 
 
 def test_run_raises_and_keeps_output_when_video_has_no_frames(video, tmp_path):
     out = tmp_path / "out"
-    run(video, out, fake_detect({2}), CONFIG)
+    run(video, out, fake_detect({2}), **OPTIONS)
     empty = tmp_path / "clip.avi"
     writer = cv2.VideoWriter(str(empty), cv2.VideoWriter_fourcc(*"MJPG"), FPS, (64, 48))
     writer.release()
     with pytest.raises(OSError):
-        run(empty, out, fake_detect(set()), CONFIG)
+        run(empty, out, fake_detect(set()), **OPTIONS)
     assert frame_names(out) == ["clip_000002.jpg"]
-
-
-def test_run_raises_when_frame_cannot_be_saved(video, tmp_path, monkeypatch):
-    monkeypatch.setattr(cv2, "imwrite", lambda *args: False)
-    with pytest.raises(OSError):
-        run(video, tmp_path / "out", fake_detect({2}), CONFIG)

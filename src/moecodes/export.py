@@ -14,7 +14,7 @@ from torchvision.models.detection.image_list import ImageList
 from torchvision.models.detection.ssd import SSD
 
 from moecodes.config import ExportConfig
-from moecodes.detection import build_model
+from moecodes.model import load_model
 
 log = logging.getLogger(__name__)
 
@@ -82,8 +82,7 @@ def export(model: SSD, out_dir: Path, opset: int) -> None:
 def main(cfg: DictConfig) -> None:
     """Export the trained detector to the Hydra output folder."""
     config = ExportConfig.model_validate(OmegaConf.to_container(cfg, resolve=True))
-    model = build_model()
-    model.load_state_dict(torch.load(config.weights, map_location="cpu"))
+    model = load_model(config.weights)
     out_dir = Path(HydraConfig.get().runtime.output_dir)
     export(model.eval(), out_dir, config.opset)
     log.info("Saved the export files to %s", out_dir)

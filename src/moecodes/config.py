@@ -80,7 +80,7 @@ class PrelabelConfig(BaseModel):
     """Configuration for the pre-labels.
 
     Attributes:
-        data: Configuration of the data pipeline that extracted the frames.
+        frames_dir: Folder with one `<video_id>/images` folder for each video.
         video_id: YouTube ID of the video to pre-label.
         weights: Path of the trained detector weights.
         score_threshold: Minimum score of a predicted box.
@@ -91,7 +91,7 @@ class PrelabelConfig(BaseModel):
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    data: DataConfig
+    frames_dir: Path
     video_id: str
     weights: Path
     score_threshold: float = Field(ge=0, le=1)

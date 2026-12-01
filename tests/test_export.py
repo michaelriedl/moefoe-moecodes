@@ -4,20 +4,21 @@ import numpy as np
 import onnxruntime
 import pytest
 import torch
-from moecodes_device.detector import postprocess
+from moecodes_device.detector import postprocess, preprocess
 
-from moecodes.detection import build_model
 from moecodes.export import export
+from moecodes.model import build_model
 
 
 # The legacy ONNX exporter supports opset 11 for TensorRT 8.2.
 @pytest.mark.filterwarnings("ignore::DeprecationWarning")
-def test_device_postprocess_matches_torchvision(tmp_path):
+def test_device_detector_matches_torchvision(tmp_path):
     model = build_model().eval()
     export(model, tmp_path, 11)
     info = json.loads((tmp_path / "model.json").read_text())
     anchors_file = np.load(tmp_path / "anchors.npy")
-    frame = torch.rand(3, 720, 1280)
+    frame_bgr = np.random.default_rng(0).integers(0, 256, (720, 1280, 3), np.uint8)
+    frame = torch.from_numpy(frame_bgr[..., ::-1].copy()).permute(2, 0, 1) / 255
     with torch.no_grad():
         images, _ = model.transform([frame])
         features = list(model.backbone(images.tensors).values())
@@ -30,6 +31,10 @@ def test_device_postprocess_matches_torchvision(tmp_path):
     outputs = session.run(None, {"image": images.tensors.numpy()})
     cls_logits, bbox_regression = (np.asarray(output) for output in outputs)
     np.testing.assert_allclose(anchors_file, anchors[0].numpy())
+    # cv2 resizes the uint8 frame and torchvision resizes the float frame.
+    np.testing.assert_allclose(
+        preprocess(frame_bgr, info), images.tensors.numpy(), atol=0.01
+    )
     boxes, scores = postprocess(
         cls_logits[0],
         bbox_regression[0],
