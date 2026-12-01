@@ -48,7 +48,9 @@ def export(corner_dir: Path, reader_dir: Path, out_dir: Path, opset: int) -> Non
     """
     corner_info = json.loads((corner_dir / "info.json").read_text())
     corner_model = build_corner_model(pretrained=False)
-    corner_model.load_state_dict(torch.load(corner_dir / "model.pt"))
+    corner_model.load_state_dict(
+        torch.load(corner_dir / "model.pt", map_location="cpu")
+    )
     torch.onnx.export(
         corner_model.eval(),
         (torch.zeros(1, 3, *corner_info["input_size"]),),
@@ -63,7 +65,7 @@ def export(corner_dir: Path, reader_dir: Path, out_dir: Path, opset: int) -> Non
     reader_info = json.loads((reader_dir / "info.json").read_text())
     strip_size = tuple(reader_info["strip_size"])
     recognizer = Recognizer(len(reader_info["alphabet"]) + 1, strip_size)
-    recognizer.load_state_dict(torch.load(reader_dir / "model.pt"))
+    recognizer.load_state_dict(torch.load(reader_dir / "model.pt", map_location="cpu"))
     torch.onnx.export(
         RecognizerProbs(recognizer).eval(),
         (torch.zeros(1, 1, *strip_size),),

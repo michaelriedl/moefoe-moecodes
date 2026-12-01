@@ -70,6 +70,9 @@ def test_device_read_matches_the_torch_models(tmp_path):
     strip = strip_input(warp_strip(frame, corners, (32, 256)))
     with torch.no_grad():
         probs = recognizer(torch.from_numpy(strip)).softmax(2)[0].numpy()
+    np.testing.assert_allclose(
+        engine(out_dir / "reader.onnx")(strip)[0], probs, atol=1e-4
+    )
     torch_text, torch_probs = ctc_decode(probs, ALPHABET)
 
     read_box = make_read_box(
