@@ -38,7 +38,10 @@ uvx --with six kaggle datasets version -p data/code-dataset -r zip -m <msg>
 uv run python -m moecodes.export weights=<model.pt>   # Export the detector to ONNX for the Nano.
 uv run --extra cpu python -m moecodes.export_reader corner_dir=<run> reader_dir=<run>
                                   # Export the code reader to ONNX for the Nano.
+uv run --extra cpu python scripts/read_onnx.py <video_out_dir> <export_dir>
+                                  # Read the codes of one detector output folder on the workstation.
 python3 -m moecodes_device <url> --out-dir output   # Run on the Nano, in the device folder.
+python3 -m moecodes_device.read output/<id>         # Run only the read stage on the Nano.
 ```
 
 See `README.md` for the order of the steps.

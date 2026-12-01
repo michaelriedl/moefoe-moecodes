@@ -48,6 +48,7 @@ Do these steps to add a video:
 
 ## Deployment
 
-The detector runs on the Jetson Nano 2GB developer kit. It takes a YouTube URL and writes the frames
-with a code card and a CSV file. See [`device/README.md`](device/README.md) for the export, the setup
+The detector and the code reader run on the Jetson Nano 2GB developer kit. The program takes a
+YouTube URL. It writes the frames with a code card, a CSV file with the boxes and their reads, and a
+CSV file with one code for each sighting. See [`device/README.md`](device/README.md) for the export, the setup
 of the Nano and the run.
