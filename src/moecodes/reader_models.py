@@ -15,14 +15,17 @@ RECOGNIZER_POOLS = ((2, 2), (2, 2), (2, 1), (2, 1))
 LSTM_HIDDEN = 128
 
 
-def build_corner_model() -> nn.Module:
-    """Build the corner model with ImageNet weights and a new linear head.
+def build_corner_model(pretrained: bool = True) -> nn.Module:
+    """Build the corner model with a new linear head.
 
     The model takes a normalized `(B, 3, size, size)` crop. It gives `(B, 8)`
     values in [0, 1]: the 4 corners of the code line in reading order, as
     fractions of the crop size.
+
+    Args:
+        pretrained: If true, load the ImageNet weights. Else, keep random weights.
     """
-    model = mobilenet_v3_small(weights=CORNER_WEIGHTS)
+    model = mobilenet_v3_small(weights=CORNER_WEIGHTS if pretrained else None)
     in_features = model.classifier[0].in_features
     model.classifier = nn.Sequential(
         nn.Linear(in_features, NUM_CORNER_VALUES), nn.Sigmoid()

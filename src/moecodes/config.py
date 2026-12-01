@@ -192,3 +192,19 @@ class ExportConfig(BaseModel):
 
     weights: Path
     opset: PositiveInt
+
+
+class ReaderExportConfig(BaseModel):
+    """Configuration for the ONNX export of the code reader.
+
+    Attributes:
+        corner_dir: Output folder of the corner model training.
+        reader_dir: Output folder of the recognizer training.
+        opset: ONNX opset version.
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    corner_dir: Path
+    reader_dir: Path
+    opset: PositiveInt
