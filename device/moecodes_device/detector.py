@@ -59,8 +59,10 @@ def nms(boxes: np.ndarray, scores: np.ndarray, iou_threshold: float) -> np.ndarr
         x2 = np.minimum(boxes[i, 2], boxes[rest, 2])
         y2 = np.minimum(boxes[i, 3], boxes[rest, 3])
         intersection = np.clip(x2 - x1, 0, None) * np.clip(y2 - y1, 0, None)
-        iou = intersection / (areas[i] + areas[rest] - intersection)
-        order = rest[iou <= iou_threshold]
+        # Two zero-area boxes give 0 / 0 = NaN. Like torchvision, keep the box.
+        with np.errstate(invalid="ignore"):
+            iou = intersection / (areas[i] + areas[rest] - intersection)
+        order = rest[~(iou > iou_threshold)]
     return np.array(keep, dtype=np.int64)
 
 

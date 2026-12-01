@@ -65,6 +65,9 @@ def main(csv_path: Path, dataset_dir: Path, videos_dir: Path) -> None:
         dataset_dir: Folder with one `<video_id>/images` and `<video_id>/labels`
             folder for each video.
         videos_dir: Folder with the source videos of the dataset frames.
+
+    Raises:
+        FileNotFoundError: If a video with validation frames has no source video.
     """
     with csv_path.open() as file:
         rows = list(csv.DictReader(file))
@@ -72,11 +75,17 @@ def main(csv_path: Path, dataset_dir: Path, videos_dir: Path) -> None:
     _, val_paths = split_frames(dataset_dir, config.val_fraction)
 
     for video_id in sorted({row["video_id"] for row in rows}):
-        capture = cv2.VideoCapture(str(next(videos_dir.glob(f"{video_id}.*"))))
+        paths = [p for p in val_paths if p.parent.parent.name == video_id]
+        if not paths:
+            print(f"{video_id}: no labeled validation frames, skipped")
+            continue
+        video_paths = list(videos_dir.glob(f"{video_id}.*"))
+        if not video_paths:
+            raise FileNotFoundError(f"No source video for {video_id} in {videos_dir}")
+        capture = cv2.VideoCapture(str(video_paths[0]))
         fps = capture.get(cv2.CAP_PROP_FPS)
         capture.release()
 
-        paths = [p for p in val_paths if p.parent.parent.name == video_id]
         # The frame name is `<video_id>_<frame>.jpg`.
         val_times = [int(p.stem.rsplit("_", 1)[1]) / fps for p in paths]
         positive_times = [
