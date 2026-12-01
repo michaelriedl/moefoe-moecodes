@@ -74,7 +74,7 @@ def warp_strip(
         strip_size: Strip `(height, width)`.
 
     Returns:
-        The `uint8` strip. A degenerate quadrilateral gives a black strip.
+        The `uint8` strip of `strip_size`, also for a degenerate quadrilateral.
     """
     height, width = strip_size
     gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
@@ -82,15 +82,8 @@ def warp_strip(
         [[0, 0], [width - 1, 0], [width - 1, height - 1], [0, height - 1]],
         np.float32,
     )
-    try:
-        matrix = cv2.getPerspectiveTransform(corners.astype(np.float32), target)
-        if not np.all(np.isfinite(matrix)):
-            raise cv2.error("degenerate quadrilateral")
-        return cv2.warpPerspective(
-            gray, matrix, (width, height), flags=cv2.INTER_LINEAR
-        )
-    except cv2.error:
-        return np.zeros((height, width), np.uint8)
+    matrix = cv2.getPerspectiveTransform(corners.astype(np.float32), target)
+    return cv2.warpPerspective(gray, matrix, (width, height), flags=cv2.INTER_LINEAR)
 
 
 def strip_input(strip: np.ndarray) -> np.ndarray:
