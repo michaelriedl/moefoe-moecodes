@@ -1,0 +1,3 @@
+weights: ???
+# TensorRT 8.2 on the Jetson Nano supports this opset for the SSDLite layers.
+opset: 11

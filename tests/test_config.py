@@ -6,7 +6,7 @@ from omegaconf import OmegaConf
 from pydantic import BaseModel, ValidationError
 
 import moecodes
-from moecodes.config import DataConfig, PrelabelConfig, TrainConfig
+from moecodes.config import DataConfig, ExportConfig, PrelabelConfig, TrainConfig
 
 CONFIG_DIR = Path(moecodes.__file__).parent / "configs"
 
@@ -23,6 +23,7 @@ def load[T: BaseModel](name: str, model: type[T], overrides: list[str]) -> T:
         ("data", DataConfig, []),
         ("train", TrainConfig, []),
         ("prelabel", PrelabelConfig, ["weights=model.pt", "video_id=abc"]),
+        ("export", ExportConfig, ["weights=model.pt"]),
     ],
 )
 def test_default_config_is_valid(name, model, overrides):

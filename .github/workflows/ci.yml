@@ -27,3 +27,12 @@ jobs:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.0
       - run: uv run --extra cpu pytest
+
+  device-py36:
+    runs-on: ubuntu-latest
+    # The Jetson Nano has Python 3.6 (JetPack 4.6).
+    container: python:3.6-slim
+    steps:
+      - uses: actions/checkout@v7
+      - run: pip install numpy==1.19.5 opencv-python-headless==4.5.5.64 pytest==7.0.1
+      - run: python -m pytest device/tests

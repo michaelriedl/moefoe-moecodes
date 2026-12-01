@@ -25,3 +25,9 @@ Do these steps to add a video:
    `uvx --with six kaggle datasets version -p data/kaggle-dataset -r zip -m <msg>`
 9. Set the new version in `kaggle_dataset` in `src/moecodes/configs/train.yaml`, and train:
    `uv run python -m moecodes.train`
+
+## Deployment
+
+The detector runs on the Jetson Nano 2GB developer kit. It takes a YouTube URL and writes the frames
+with a code card and a CSV file. See [`device/README.md`](device/README.md) for the export, the setup
+of the Nano and the run.

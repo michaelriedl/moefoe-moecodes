@@ -1,0 +1,4 @@
+# The device code runs on Python 3.6. Ruff supports Python 3.7 as the lowest
+# target, and the CI job "device-py36" finds Python 3.6 syntax errors.
+extend = "../pyproject.toml"
+target-version = "py37"

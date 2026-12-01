@@ -14,8 +14,22 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-cpu = ["torch>=2.15.0", "torchvision", "torchmetrics", "pycocotools"]
-cu132 = ["torch>=2.15.0", "torchvision", "torchmetrics", "pycocotools"]
+cpu = [
+    "torch>=2.15.0",
+    "torchvision",
+    "torchmetrics",
+    "pycocotools",
+    "onnx>=1.23.2",
+    "onnxruntime>=1.32.0",
+]
+cu132 = [
+    "torch>=2.15.0",
+    "torchvision",
+    "torchmetrics",
+    "pycocotools",
+    "onnx>=1.23.2",
+    "onnxruntime>=1.32.0",
+]
 
 [tool.uv]
 conflicts = [[{ extra = "cpu" }, { extra = "cu132" }]]
@@ -51,6 +65,10 @@ dev = [
     "ty>=0.0.112",
 ]
 
+[tool.ruff]
+# The design documents have code sketches, not code.
+extend-exclude = ["docs"]
+
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "D"]
 
@@ -58,7 +76,16 @@ select = ["E", "F", "I", "UP", "B", "D"]
 convention = "google"
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["D"]
+"**/tests/**" = ["D"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["tests", "device/tests"]
+pythonpath = ["device"]
+
+[tool.ty.environment]
+# The workstation tests import the device post-processing.
+extra-paths = ["device"]
+
+[tool.ty.src]
+# The device code imports TensorRT and PyCUDA, which the workstation does not have.
+exclude = ["device/"]

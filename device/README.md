@@ -1,0 +1,84 @@
+# Code card detection on the Jetson Nano
+
+This folder has the code that runs on the Jetson Nano 2GB developer kit with JetPack 4.6
+(Python 3.6, TensorRT 8.2). The program takes a YouTube URL or a video file. It writes the frames
+with a code card and a `detections.csv` file with one row for each box.
+
+The code in this folder must stay compatible with Python 3.6. It must not import `moecodes`.
+
+## Export the model on the workstation
+
+```bash
+uv run python -m moecodes.export weights=$PWD/outputs/<run>/model.pt hydra.run.dir=outputs/export
+```
+
+The export writes `model.onnx`, `anchors.npy` and `model.json` to `outputs/export`.
+
+## Set up the Jetson Nano
+
+1. Copy this folder and the export files to the Nano:
+
+   ```bash
+   scp -r device <nano>:~/moecodes
+   scp outputs/export/{model.onnx,anchors.npy,model.json} <nano>:~/moecodes
+   ```
+
+2. Install NumPy and PyCUDA on the Nano. NumPy 1.19.5 stops with "Illegal instruction" on the
+   Nano, so use 1.19.4. PyCUDA 2020.1 is the last version that builds for Python 3.6 on the Nano,
+   and it needs the CUDA compiler in the `PATH`.
+
+   ```bash
+   sudo apt install python3-pip python3-dev
+   pip3 install numpy==1.19.4
+   export PATH=/usr/local/cuda/bin:$PATH
+   pip3 install pycuda==2020.1
+   ```
+
+3. Download the yt-dlp binary for the Nano:
+
+   ```bash
+   cd ~/moecodes
+   wget https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_linux_aarch64
+   chmod +x yt-dlp_linux_aarch64
+   ```
+
+4. Make sure that the Nano has swap. Run `free -h`. If the `Swap` line shows 0, make a 4 GB swap
+   file:
+
+   ```bash
+   sudo fallocate -l 4G /swapfile && sudo chmod 600 /swapfile
+   sudo mkswap /swapfile && sudo swapon /swapfile
+   ```
+
+5. Build the TensorRT engine. This takes some minutes.
+
+   ```bash
+   /usr/src/tensorrt/bin/trtexec --onnx=model.onnx --saveEngine=model.engine --fp16 --workspace=256
+   ```
+
+## Run the pipeline
+
+Run the commands in `~/moecodes`. The paths in `config.json` are relative to this folder.
+
+```bash
+python3 -m moecodes_device https://youtu.be/<id> --out-dir output
+```
+
+The program writes `output/<id>/frames/*.jpg` and `output/<id>/detections.csv`. At the end, it logs
+the number of frames, the speed in frames per second and the number of sightings. A sighting is one
+code card in the video. To record the memory use, run `tegrastats` in a second terminal.
+
+If yt-dlp does not work on the Nano, download the video on another computer with the same format
+(`-f "bv*[height<=720][vcodec^=avc1]" -S res,fps`). Copy the file to the Nano, then give its path
+instead of the URL.
+
+## Configuration
+
+`config.json` has these values:
+
+- `max_height`: maximum video height for the download.
+- `score_threshold`: minimum score of a code card box.
+- `max_gap_seconds`: a longer time between two frames with a code card starts a new sighting.
+- `jpeg_quality`: JPEG quality of the saved frames.
+- `capture_pipeline`: GStreamer pipeline that decodes the video in hardware.
+- `ytdlp`, `video_dir`, `engine`, `anchors` and `model_info`: paths of the files.
