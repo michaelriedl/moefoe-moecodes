@@ -13,12 +13,8 @@ from torch.utils.data import DataLoader, WeightedRandomSampler
 from torchmetrics.detection import MeanAveragePrecision
 
 from moecodes.config import TrainConfig
-from moecodes.detection import (
-    YoloDataset,
-    build_model,
-    sample_weights,
-    split_frames,
-)
+from moecodes.dataset import YoloDataset, sample_weights, split_frames
+from moecodes.model import build_model
 
 log = logging.getLogger(__name__)
 

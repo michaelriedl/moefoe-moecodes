@@ -49,7 +49,14 @@ def open_capture(path: Path, pipeline: str) -> cv2.VideoCapture:
     return capture
 
 
-def run(video_path: Path, out_dir: Path, detect: Detector, config: dict) -> Path:
+def run(
+    video_path: Path,
+    out_dir: Path,
+    detect: Detector,
+    capture_pipeline: str,
+    jpeg_quality: int,
+    max_gap_seconds: float,
+) -> Path:
     """Save the frames with a code card and write their boxes to a CSV file.
 
     The function replaces the output of an earlier run on the same video.
@@ -60,7 +67,10 @@ def run(video_path: Path, out_dir: Path, detect: Detector, config: dict) -> Path
             `<video_id>/detections.csv` file.
         detect: Function that returns the boxes in `xyxy` frame pixels and the
             scores of the code cards in a BGR frame.
-        config: Device configuration from `config.json`.
+        capture_pipeline: GStreamer pipeline with a `{path}` field. If it is
+            empty, OpenCV selects the decoder.
+        jpeg_quality: JPEG quality of the saved frames, from 0 to 100.
+        max_gap_seconds: Maximum time between two frames of one sighting.
 
     Returns:
         The path of the CSV file.
@@ -69,7 +79,7 @@ def run(video_path: Path, out_dir: Path, detect: Detector, config: dict) -> Path
         OSError: If OpenCV cannot open or read the video, or cannot save a frame.
         ValueError: If the video has no frame rate.
     """
-    capture = open_capture(video_path, config["capture_pipeline"])
+    capture = open_capture(video_path, capture_pipeline)
     fps = capture.get(cv2.CAP_PROP_FPS)
     if fps <= 0:
         raise ValueError(f"The video {video_path} has no frame rate.")
@@ -87,7 +97,7 @@ def run(video_path: Path, out_dir: Path, detect: Detector, config: dict) -> Path
 
     detections = []  # (frame, box, score) for each box.
     frames = []  # Number of each frame with a code card.
-    jpeg_options = [cv2.IMWRITE_JPEG_QUALITY, config["jpeg_quality"]]
+    jpeg_options = [cv2.IMWRITE_JPEG_QUALITY, jpeg_quality]
     start = time.monotonic()
     frame_index = 0
     while ok:
@@ -105,7 +115,7 @@ def run(video_path: Path, out_dir: Path, detect: Detector, config: dict) -> Path
     elapsed = time.monotonic() - start
 
     times = [frame / fps for frame in frames]
-    sightings = group_sightings(times, config["max_gap_seconds"])
+    sightings = group_sightings(times, max_gap_seconds)
     sighting_of_frame = dict(zip(frames, sightings))
     csv_path = video_dir / "detections.csv"
     with open(str(csv_path), "w", newline="") as file:

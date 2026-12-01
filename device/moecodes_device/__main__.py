@@ -52,7 +52,14 @@ def main() -> None:
             frame.shape[:2],
         )
 
-    csv_path = run(video_path, args.out_dir, detect, config)
+    csv_path = run(
+        video_path,
+        args.out_dir,
+        detect,
+        config["capture_pipeline"],
+        config["jpeg_quality"],
+        config["max_gap_seconds"],
+    )
     logging.info("Wrote %s", csv_path)
 
 

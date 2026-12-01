@@ -12,7 +12,8 @@ from torch import Tensor
 from torchvision.ops import box_convert
 
 from moecodes.config import PrelabelConfig
-from moecodes.detection import YoloDataset, build_model
+from moecodes.dataset import load_image
+from moecodes.model import load_model
 
 log = logging.getLogger(__name__)
 
@@ -64,20 +65,17 @@ def export_cvat(labels: dict[Path, list[str]], out_path: Path) -> None:
 def main(cfg: DictConfig) -> None:
     """Predict boxes for all extracted frames of one video and export them for CVAT."""
     config = PrelabelConfig.model_validate(OmegaConf.to_container(cfg, resolve=True))
-    model = build_model()
-    model.load_state_dict(torch.load(config.weights, map_location="cpu"))
-    model.to(config.device).eval()
+    model = load_model(config.weights).to(config.device).eval()
 
-    paths = sorted((config.data.frames_dir / config.video_id / "images").glob("*.jpg"))
-    dataset = YoloDataset(paths)
+    paths = sorted((config.frames_dir / config.video_id / "images").glob("*.jpg"))
     labels: dict[Path, list[str]] = {}
     with torch.no_grad():
-        for batch in batched(range(len(paths)), config.batch_size):
-            images = [dataset[i][0] for i in batch]
+        for batch in batched(paths, config.batch_size):
+            images = [load_image(path) for path in batch]
             preds = model([image.to(config.device) for image in images])
-            for i, image, pred in zip(batch, images, preds, strict=True):
+            for path, image, pred in zip(batch, images, preds, strict=True):
                 keep = pred["scores"] >= config.score_threshold
-                labels[paths[i]] = to_yolo_lines(
+                labels[path] = to_yolo_lines(
                     {k: v[keep] for k, v in pred.items()},
                     image.shape[2],
                     image.shape[1],

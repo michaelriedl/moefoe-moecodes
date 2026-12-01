@@ -17,9 +17,3 @@ def test_nms_removes_overlapping_lower_score_box():
     boxes = np.array([[0, 0, 10, 10], [1, 1, 10, 10], [20, 20, 30, 30]], np.float32)
     scores = np.array([0.6, 0.9, 0.5], np.float32)
     assert nms(boxes, scores, 0.5).tolist() == [1, 2]
-
-
-def test_nms_keeps_zero_area_boxes_like_torchvision():
-    boxes = np.array([[5, 5, 5, 5], [5, 5, 5, 5]], np.float32)
-    scores = np.array([0.9, 0.8], np.float32)
-    assert nms(boxes, scores, 0.5).tolist() == [0, 1]

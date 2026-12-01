@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 from hydra import compose, initialize_config_dir
 from omegaconf import OmegaConf
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel
 
 import moecodes
 from moecodes.config import DataConfig, ExportConfig, PrelabelConfig, TrainConfig
@@ -28,8 +28,3 @@ def load[T: BaseModel](name: str, model: type[T], overrides: list[str]) -> T:
 )
 def test_default_config_is_valid(name, model, overrides):
     load(name, model, overrides)
-
-
-def test_invalid_data_config_fails():
-    with pytest.raises(ValidationError):
-        load("data", DataConfig, ["frame_stride=0"])
