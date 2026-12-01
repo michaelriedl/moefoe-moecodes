@@ -51,7 +51,8 @@ def main(export_path: Path, input_dir: Path, out_dir: Path) -> None:
 
     Raises:
         ValueError: If the output folder is the input folder, if the codes are
-            wrong, or if a polygon matches no frame.
+            wrong, if a polygon matches no frame or has a bad frame name, or if
+            `detections.csv` is missing.
     """
     video_dir = out_dir / input_dir.name
     if video_dir.resolve() == input_dir.resolve():
@@ -67,20 +68,27 @@ def main(export_path: Path, input_dir: Path, out_dir: Path) -> None:
     if unknown:
         raise ValueError(f"Polygons for frames not in {input_dir}: {unknown}.")
 
+    detections_path = input_dir / "detections.csv"
+    if not detections_path.is_file():
+        raise ValueError(f"Missing {detections_path}.")
+    frame_numbers = {}
+    for name in by_name:
+        match = FRAME_PATTERN.fullmatch(name)
+        if match is None:
+            raise ValueError(f"Cannot read the frame number of {name}.")
+        frame_numbers[name] = int(match.group(1))
+
     shutil.rmtree(video_dir, ignore_errors=True)
     (video_dir / "images").mkdir(parents=True)
     for name in sorted(frames):
         shutil.copyfile(input_dir / "frames" / name, video_dir / "images" / name)
-    shutil.copyfile(input_dir / "detections.csv", video_dir / "detections.csv")
+    shutil.copyfile(detections_path, video_dir / "detections.csv")
     shutil.copyfile(codes_path, video_dir / "codes.csv")
     with open(video_dir / "polygons.csv", "w", newline="") as f:
         writer = csv.writer(f)
         writer.writerow(POLYGON_FIELDS)
         for name, shapes in sorted(by_name.items()):
-            match = FRAME_PATTERN.fullmatch(name)
-            if match is None:
-                raise ValueError(f"Cannot read the frame number of {name}.")
-            frame = int(match.group(1))
+            frame = frame_numbers[name]
             for corners, readable in shapes:
                 writer.writerow([frame, *corners.ravel().tolist(), int(readable)])
     print(f"Wrote {len(frames)} frames of {input_dir.name} to {out_dir}")

@@ -33,7 +33,9 @@ Do these steps to add a video:
 
 1. Download the 720p video:
    `uv run yt-dlp -f "bv*[height<=720][vcodec^=avc1]" -S res,fps --no-playlist -o "data/videos720/%(id)s.%(ext)s" <url>`
-2. Run the detector on the video: `scripts/detect_onnx.py <video> data/codes <export_dir>`
+2. Run the detector on the video. Run the command from the repository root, because the script reads
+   `device/config.json`:
+   `uv run --extra cpu python scripts/detect_onnx.py <video> data/codes <export_dir>`
 3. Propose the codes: `uv run --script scripts/propose_codes.py data/codes/<id>`
 4. Check `data/codes/<id>/proposed_codes.csv` with the sheets. Use the `kind` values `code`,
    `unreadable` and `no_card`. Only a `code` row has a code.
@@ -54,6 +56,15 @@ Do these steps for each new video, before step 5:
    `uv run python -m moecodes.prelabel_corners video_dir=data/codes/<id> corner_dir=<run> out_path=data/cvat/<id>_corners.zip`
 3. Import the zip file into the CVAT task. Use the "CVAT 1.1" format.
 4. Correct the polygons. Set `readable` as in step 5.
+
+## Train and export the code reader
+
+Run these commands from the repository root, because `font_path` is relative.
+
+1. Train the corner model: `uv run python -m moecodes.train_corners kaggle_dataset=<owner/dataset/versions/N>`
+2. Train the recognizer: `uv run python -m moecodes.train_reader kaggle_dataset=<owner/dataset/versions/N>`
+3. Export both models to ONNX:
+   `uv run --extra cpu python -m moecodes.export_reader corner_dir=<run> reader_dir=<run>`
 
 To test the code reader, read the validation videos and compare the codes with the checked codes:
 

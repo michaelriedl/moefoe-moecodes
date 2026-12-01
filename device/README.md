@@ -98,6 +98,9 @@ instead of the URL.
 
 ## Configuration
 
+The crop margin, the model input sizes and the alphabet come from `corners.json` and `reader.json`.
+These are the training values. They do not come from `config.json`.
+
 `config.json` has these values:
 
 - `max_height`: maximum video height for the download.

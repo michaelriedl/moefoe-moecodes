@@ -555,6 +555,7 @@ dependencies = [
 cpu = [
     { name = "onnx" },
     { name = "onnxruntime" },
+    { name = "pillow" },
     { name = "pycocotools" },
     { name = "torch", version = "2.15.0", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform == 'darwin' and extra == 'extra-8-moecodes-cpu') or (extra == 'extra-8-moecodes-cpu' and extra == 'extra-8-moecodes-cu132')" },
     { name = "torch", version = "2.15.0+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform != 'darwin' and extra == 'extra-8-moecodes-cpu') or (extra == 'extra-8-moecodes-cpu' and extra == 'extra-8-moecodes-cu132')" },
@@ -565,6 +566,7 @@ cpu = [
 cu132 = [
     { name = "onnx" },
     { name = "onnxruntime" },
+    { name = "pillow" },
     { name = "pycocotools" },
     { name = "torch", version = "2.15.0+cu132", source = { registry = "https://download.pytorch.org/whl/cu132" } },
     { name = "torchmetrics" },
@@ -588,6 +590,8 @@ requires-dist = [
     { name = "onnxruntime", marker = "extra == 'cpu'", specifier = ">=1.32.0" },
     { name = "onnxruntime", marker = "extra == 'cu132'", specifier = ">=1.32.0" },
     { name = "opencv-python-headless", specifier = ">=5.1.0.95" },
+    { name = "pillow", marker = "extra == 'cpu'" },
+    { name = "pillow", marker = "extra == 'cu132'" },
     { name = "pycocotools", marker = "extra == 'cpu'" },
     { name = "pycocotools", marker = "extra == 'cu132'" },
     { name = "pydantic", specifier = ">=2.14.4" },

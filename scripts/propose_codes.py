@@ -28,6 +28,12 @@ MAX_SHEET_CROPS = 8
 SHEET_CROP_HEIGHT = 240
 # Height in pixels of the text strip above the crops.
 SHEET_TEXT_HEIGHT = 40
+# Bottom-left corner of the label text in pixels.
+SHEET_TEXT_ORIGIN = (8, 28)
+SHEET_TEXT_SCALE = 0.8
+# White text in BGR order.
+SHEET_TEXT_COLOR = (255, 255, 255)
+SHEET_TEXT_THICKNESS = 2
 # A code has 13 letters and digits, in the groups 3-4-3-3.
 CODE_LENGTH = 13
 CODE_GROUPS = (3, 4, 3, 3)
@@ -100,7 +106,13 @@ def make_sheet(crops: list[np.ndarray], label: str) -> np.ndarray:
     row = np.hstack(tiles)
     strip = np.zeros((SHEET_TEXT_HEIGHT, row.shape[1], 3), np.uint8)
     cv2.putText(
-        strip, label, (8, 28), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (255, 255, 255), 2
+        strip,
+        label,
+        SHEET_TEXT_ORIGIN,
+        cv2.FONT_HERSHEY_SIMPLEX,
+        SHEET_TEXT_SCALE,
+        SHEET_TEXT_COLOR,
+        SHEET_TEXT_THICKNESS,
     )
     return np.vstack([strip, row])
 
