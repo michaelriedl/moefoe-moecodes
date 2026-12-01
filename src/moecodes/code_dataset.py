@@ -2,10 +2,19 @@
 
 import csv
 import logging
+import random
 from pathlib import Path
 from typing import NamedTuple
 
+import cv2
 import numpy as np
+import torch
+from moecodes_device.detector import preprocess
+from moecodes_device.reader import apply_crop, crop_matrix
+from torch import Tensor
+from torch.utils.data import Dataset
+
+from moecodes.reader_models import IMAGE_MEAN, IMAGE_STD
 
 log = logging.getLogger(__name__)
 
@@ -160,3 +169,117 @@ def split_sightings(
             continue
         (val_samples if key in val else train).append(sample)
     return train, val_samples
+
+
+# Photometric noise of the training crops. The ranges cover the blur, the light
+# changes and the compression of the video frames.
+BLUR_SIGMA_RANGE = (0.1, 1.5)  # Gaussian sigma in pixels.
+MAX_BRIGHTNESS = 30  # Largest change of the pixel values.
+JPEG_QUALITY_RANGE = (40, 95)
+
+
+def random_affine(
+    size: int, max_rotation_degrees: float, max_scale: float, max_shift: float
+) -> np.ndarray:
+    """Make a random `3x3` rotation, scale and shift around the crop center.
+
+    Args:
+        size: Side of the crop in pixels.
+        max_rotation_degrees: Largest rotation angle.
+        max_scale: Largest relative change of the scale.
+        max_shift: Largest shift, as a fraction of the crop size.
+    """
+    angle = random.uniform(-max_rotation_degrees, max_rotation_degrees)
+    scale = random.uniform(1 - max_scale, 1 + max_scale)
+    shift_x, shift_y = (random.uniform(-max_shift, max_shift) * size for _ in "xy")
+    matrix = np.eye(3)
+    matrix[:2] = cv2.getRotationMatrix2D((size / 2, size / 2), angle, scale)
+    matrix[:2, 2] += (shift_x, shift_y)
+    return matrix
+
+
+def add_noise(crop: np.ndarray) -> np.ndarray:
+    """Add random blur, brightness and JPEG noise to a `uint8` crop."""
+    crop = cv2.GaussianBlur(crop, (0, 0), random.uniform(*BLUR_SIGMA_RANGE))
+    brightness = random.uniform(-MAX_BRIGHTNESS, MAX_BRIGHTNESS)
+    crop = np.clip(crop.astype(np.float32) + brightness, 0, 255).astype(np.uint8)
+    quality = random.randint(*JPEG_QUALITY_RANGE)
+    _, encoded = cv2.imencode(".jpg", crop, [cv2.IMWRITE_JPEG_QUALITY, quality])
+    return np.asarray(cv2.imdecode(encoded, cv2.IMREAD_COLOR))
+
+
+class CornerDataset(Dataset):
+    """Card crops and the corners of their code line."""
+
+    def __init__(
+        self,
+        samples: list[Sample],
+        input_size: int,
+        margin: float,
+        augment: bool,
+        max_rotation_degrees: float = 0.0,
+        max_scale: float = 0.0,
+        max_shift: float = 0.0,
+    ) -> None:
+        """Initialize the dataset.
+
+        Args:
+            samples: Samples with a card box and code line corners.
+            input_size: Side of the square crop in pixels.
+            margin: Extra space on each side of the box, as a fraction of the
+                longer box side.
+            augment: If true, add a random rotation, scale, shift and noise.
+            max_rotation_degrees: Largest rotation angle of the augmentation.
+            max_scale: Largest relative change of the scale of the augmentation.
+            max_shift: Largest shift of the augmentation, as a fraction of the
+                crop size.
+        """
+        self.samples = samples
+        self.input_size = input_size
+        self.margin = margin
+        self.augment = augment
+        self.max_rotation_degrees = max_rotation_degrees
+        self.max_scale = max_scale
+        self.max_shift = max_shift
+        # The values that the device needs to make the same model input.
+        self.info = {
+            "input_size": [input_size, input_size],
+            "margin": margin,
+            "image_mean": IMAGE_MEAN,
+            "image_std": IMAGE_STD,
+        }
+
+    def __len__(self) -> int:
+        """Return the number of samples."""
+        return len(self.samples)
+
+    def __getitem__(self, index: int) -> tuple[Tensor, Tensor]:
+        """Return a crop and its corners.
+
+        Returns:
+            The normalized crop with the shape `(3, size, size)`, and the 8
+            corner values in reading order as fractions of the crop size.
+
+        Raises:
+            FileNotFoundError: If the frame cannot be read.
+        """
+        sample = self.samples[index]
+        size = self.input_size
+        matrix = np.eye(3)
+        matrix[:2] = crop_matrix(sample.box, self.margin, size)
+        if self.augment:
+            matrix = (
+                random_affine(
+                    size, self.max_rotation_degrees, self.max_scale, self.max_shift
+                )
+                @ matrix
+            )
+        frame = cv2.imread(str(sample.image_path))
+        if frame is None:
+            raise FileNotFoundError(sample.image_path)
+        crop = apply_crop(frame, matrix[:2], size)
+        if self.augment:
+            crop = add_noise(crop)
+        corners = cv2.transform(sample.corners[np.newaxis], matrix[:2])[0] / size
+        image = torch.from_numpy(preprocess(crop, self.info)[0])
+        return image, torch.from_numpy(corners.astype(np.float32).reshape(-1))

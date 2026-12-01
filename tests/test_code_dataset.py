@@ -1,14 +1,17 @@
 from pathlib import Path
 
+import cv2
 import numpy as np
 
 from moecodes.code_dataset import (
+    CornerDataset,
     Sample,
     load_codes,
     load_samples,
     split_sightings,
     val_sightings,
 )
+from moecodes.reader_models import IMAGE_MEAN, IMAGE_STD
 
 
 def make_sample(video_id: str, sighting: int, code: str) -> Sample:
@@ -65,3 +68,32 @@ def test_load_samples_matches_each_polygon_to_the_box_around_it(tmp_path):
         True,
     )
     assert load_codes(tmp_path)[1]["code"] == "J7N-HGWV-DG9-TXJ"
+
+
+def test_corner_augmentation_moves_the_corners_with_the_image(tmp_path):
+    # A black frame with a white 5x5 square at each labeled corner; a box around them.
+    corners = np.array([[88.0, 94.0], [112.0, 94.0], [112.0, 106.0], [88.0, 106.0]])
+    frame = np.zeros((200, 200, 3), np.uint8)
+    for x, y in corners.astype(int):
+        frame[y - 2 : y + 3, x - 2 : x + 3] = 255
+    cv2.imwrite(str(tmp_path / "f.png"), frame)
+    sample = Sample(
+        tmp_path / "f.png", np.array([80, 80, 120, 120]), corners, True, "", "v", 0
+    )
+    dataset = CornerDataset(
+        [sample],
+        64,
+        0.1,
+        augment=True,
+        max_rotation_degrees=180,
+        max_scale=0.1,
+        max_shift=0.05,
+    )
+    mean, std = np.array(IMAGE_MEAN), np.array(IMAGE_STD)
+    gray = ((0.5 - mean) / std).mean()  # The normalized value of a gray pixel.
+
+    for _ in range(20):
+        image, target = dataset[0]
+        assert image.shape == (3, 64, 64)
+        for x, y in (target.numpy().reshape(4, 2) * 64).round().astype(int):
+            assert image[:, y - 1 : y + 2, x - 1 : x + 2].mean() > gray

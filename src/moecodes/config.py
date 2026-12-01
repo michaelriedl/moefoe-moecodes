@@ -76,6 +76,46 @@ class TrainConfig(BaseModel):
     device: str
 
 
+class CornerTrainConfig(BaseModel):
+    """Configuration for the corner model training.
+
+    Attributes:
+        kaggle_dataset: Kaggle handle of the code reader dataset, with a version.
+            The dataset has one `<video_id>` folder for each video.
+        val_fraction: Share of the sightings, taken from the end of each video,
+            for validation.
+        input_size: Side of the square card crop in pixels.
+        margin: Extra space on each side of the card box, as a fraction of the
+            longer box side.
+        max_rotation_degrees: Largest rotation angle of the augmentation.
+        max_scale: Largest relative change of the scale of the augmentation.
+        max_shift: Largest shift of the augmentation, as a fraction of the crop
+            size.
+        epochs: Number of epochs.
+        batch_size: Number of crops in one training step.
+        learning_rate: Start learning rate of the AdamW optimizer.
+        weight_decay: Weight decay of the AdamW optimizer.
+        num_workers: Number of processes that load the crops.
+        device: PyTorch device for the training, for example `cuda` or `cpu`.
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    kaggle_dataset: str
+    val_fraction: float = Field(gt=0, lt=1)
+    input_size: PositiveInt
+    margin: NonNegativeFloat
+    max_rotation_degrees: float = Field(ge=0, le=180)
+    max_scale: float = Field(ge=0, lt=1)
+    max_shift: NonNegativeFloat
+    epochs: PositiveInt
+    batch_size: PositiveInt
+    learning_rate: PositiveFloat
+    weight_decay: NonNegativeFloat
+    num_workers: NonNegativeInt
+    device: str
+
+
 class PrelabelConfig(BaseModel):
     """Configuration for the pre-labels.
 
