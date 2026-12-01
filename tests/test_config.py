@@ -11,6 +11,7 @@ from moecodes.config import (
     DataConfig,
     ExportConfig,
     PrelabelConfig,
+    ReaderTrainConfig,
     TrainConfig,
 )
 
@@ -29,6 +30,7 @@ def load[T: BaseModel](name: str, model: type[T], overrides: list[str]) -> T:
         ("data", DataConfig, []),
         ("train", TrainConfig, []),
         ("train_corners", CornerTrainConfig, ["kaggle_dataset=owner/dataset"]),
+        ("train_reader", ReaderTrainConfig, ["kaggle_dataset=owner/dataset"]),
         ("prelabel", PrelabelConfig, ["weights=model.pt", "video_id=abc"]),
         ("export", ExportConfig, ["weights=model.pt"]),
     ],

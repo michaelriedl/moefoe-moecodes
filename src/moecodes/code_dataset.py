@@ -10,11 +10,12 @@ import cv2
 import numpy as np
 import torch
 from moecodes_device.detector import preprocess
-from moecodes_device.reader import apply_crop, crop_matrix
+from moecodes_device.reader import apply_crop, crop_matrix, strip_input, warp_strip
 from torch import Tensor
 from torch.utils.data import Dataset
 
 from moecodes.reader_models import IMAGE_MEAN, IMAGE_STD
+from moecodes.synthetic import jitter_corners, random_code, render_strip
 
 log = logging.getLogger(__name__)
 
@@ -283,3 +284,84 @@ class CornerDataset(Dataset):
         corners = cv2.transform(sample.corners[np.newaxis], matrix[:2])[0] / size
         image = torch.from_numpy(preprocess(crop, self.info)[0])
         return image, torch.from_numpy(corners.astype(np.float32).reshape(-1))
+
+
+class StripDataset(Dataset):
+    """Strips of the code line and the class indices of their code."""
+
+    def __init__(
+        self,
+        samples: list[Sample],
+        strip_size: tuple[int, int],
+        alphabet: str,
+        corner_jitter: float,
+        synthetic_fraction: float,
+        font_path: Path,
+        augment: bool,
+    ) -> None:
+        """Initialize the dataset with the readable samples that have a code.
+
+        Args:
+            samples: Samples with code line corners.
+            strip_size: Strip `(height, width)`.
+            alphabet: Characters of the codes. Class `i + 1` is `alphabet[i]`.
+            corner_jitter: Largest corner offset, as a fraction of the line
+                height.
+            synthetic_fraction: Probability that an item is a synthetic strip.
+            font_path: Path of the font of the synthetic strips.
+            augment: If true, move the corners of the real strips by a random
+                offset.
+        """
+        self.samples = [s for s in samples if s.readable and s.code]
+        self.strip_size = strip_size
+        self.alphabet = alphabet
+        self.corner_jitter = corner_jitter
+        self.synthetic_fraction = synthetic_fraction
+        self.font_path = font_path
+        self.augment = augment
+
+    def __len__(self) -> int:
+        """Return the number of real strips."""
+        return len(self.samples)
+
+    def __getitem__(self, index: int) -> tuple[Tensor, Tensor]:
+        """Return a strip and its target.
+
+        Returns:
+            The normalized strip with the shape `(1, h, w)`, and the class index
+            of each code character.
+
+        Raises:
+            FileNotFoundError: If the frame cannot be read.
+        """
+        # A new generator without a seed gives each DataLoader worker other values.
+        rng = np.random.default_rng()
+        if rng.random() < self.synthetic_fraction:
+            code = random_code(rng, self.alphabet)
+            strip = render_strip(
+                code, self.font_path, self.strip_size, rng, self.corner_jitter
+            )
+        else:
+            sample = self.samples[index]
+            code = sample.code
+            frame = cv2.imread(str(sample.image_path))
+            if frame is None:
+                raise FileNotFoundError(sample.image_path)
+            corners = sample.corners
+            if self.augment:
+                corners = jitter_corners(corners, self.corner_jitter, rng)
+            strip = warp_strip(frame, corners, self.strip_size)
+        target = [self.alphabet.index(c) + 1 for c in code]
+        return torch.from_numpy(strip_input(strip)[0]), torch.tensor(target)
+
+
+def collate_strips(batch: list[tuple[Tensor, Tensor]]) -> tuple[Tensor, ...]:
+    """Combine strips and targets into a batch for the CTC loss.
+
+    Returns:
+        The strips `(B, 1, h, w)`, the concatenated targets and the target
+        lengths.
+    """
+    strips, targets = zip(*batch, strict=True)
+    lengths = torch.tensor([len(t) for t in targets])
+    return torch.stack(strips), torch.cat(targets), lengths
