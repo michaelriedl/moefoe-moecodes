@@ -7,6 +7,7 @@ from pydantic import BaseModel
 
 import moecodes
 from moecodes.config import (
+    CornerPrelabelConfig,
     CornerTrainConfig,
     DataConfig,
     ExportConfig,
@@ -33,6 +34,11 @@ def load[T: BaseModel](name: str, model: type[T], overrides: list[str]) -> T:
         ("train_corners", CornerTrainConfig, ["kaggle_dataset=owner/dataset"]),
         ("train_reader", ReaderTrainConfig, ["kaggle_dataset=owner/dataset"]),
         ("prelabel", PrelabelConfig, ["weights=model.pt", "video_id=abc"]),
+        (
+            "prelabel_corners",
+            CornerPrelabelConfig,
+            ["video_dir=v", "corner_dir=c", "out_path=o.zip"],
+        ),
         ("export", ExportConfig, ["weights=model.pt"]),
         (
             "export_reader",

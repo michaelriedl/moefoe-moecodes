@@ -180,6 +180,24 @@ class PrelabelConfig(BaseModel):
     out_path: Path
 
 
+class CornerPrelabelConfig(BaseModel):
+    """Configuration for the code line polygon pre-labels.
+
+    Attributes:
+        video_dir: Detector output folder. It has `frames` and `detections.csv`.
+        corner_dir: Corner training output folder. It has `model.pt` and `info.json`.
+        device: PyTorch device for the prediction, for example `cuda` or `cpu`.
+        out_path: Path of the zip file for the CVAT import.
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    video_dir: Path
+    corner_dir: Path
+    device: str
+    out_path: Path
+
+
 class ExportConfig(BaseModel):
     """Configuration for the ONNX export of the detector.
 

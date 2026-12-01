@@ -26,6 +26,8 @@ uv run pytest                     # Run the tests.
 uv run python -m moecodes.data    # Run the data pipeline.
 uv run python -m moecodes.train   # Train the detector.
 uv run python -m moecodes.prelabel weights=<model.pt> video_id=<id>   # Export CVAT pre-labels.
+uv run python -m moecodes.prelabel_corners video_dir=data/codes/<id> corner_dir=<run> out_path=<zip>
+                                  # Export code line polygon pre-labels for CVAT.
 uv run python scripts/add_cvat_video.py <export.zip> data/frames/<id> data/kaggle-dataset/frames
                                   # Add a checked CVAT task to the dataset folder.
 uvx --with six kaggle datasets version -p data/kaggle-dataset -r zip -m <msg>

@@ -46,6 +46,15 @@ Do these steps to add a video:
 8. Upload a new version of the private dataset:
    `uvx --with six kaggle datasets version -p data/code-dataset -r zip -m <msg>`
 
+After you label the first video, train the corner model to pre-label the next videos.
+Do these steps for each new video, before step 5:
+
+1. Train the corner model: `uv run python -m moecodes.train_corners kaggle_dataset=<owner/dataset>`
+2. Make the polygon pre-labels:
+   `uv run python -m moecodes.prelabel_corners video_dir=data/codes/<id> corner_dir=<run> out_path=data/cvat/<id>_corners.zip`
+3. Import the zip file into the CVAT task. Use the "CVAT 1.1" format.
+4. Correct the polygons. Set `readable` as in step 5.
+
 ## Deployment
 
 The detector and the code reader run on the Jetson Nano 2GB developer kit. The program takes a
