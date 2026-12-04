@@ -6,7 +6,16 @@ from omegaconf import OmegaConf
 from pydantic import BaseModel
 
 import moecodes
-from moecodes.config import DataConfig, ExportConfig, PrelabelConfig, TrainConfig
+from moecodes.config import (
+    CornerPrelabelConfig,
+    CornerTrainConfig,
+    DataConfig,
+    ExportConfig,
+    PrelabelConfig,
+    ReaderExportConfig,
+    ReaderTrainConfig,
+    TrainConfig,
+)
 
 CONFIG_DIR = Path(moecodes.__file__).parent / "configs"
 
@@ -22,8 +31,20 @@ def load[T: BaseModel](name: str, model: type[T], overrides: list[str]) -> T:
     [
         ("data", DataConfig, []),
         ("train", TrainConfig, []),
+        ("train_corners", CornerTrainConfig, ["kaggle_dataset=owner/dataset"]),
+        ("train_reader", ReaderTrainConfig, ["kaggle_dataset=owner/dataset"]),
         ("prelabel", PrelabelConfig, ["weights=model.pt", "video_id=abc"]),
+        (
+            "prelabel_corners",
+            CornerPrelabelConfig,
+            ["video_dir=v", "corner_dir=c", "out_path=o.zip"],
+        ),
         ("export", ExportConfig, ["weights=model.pt"]),
+        (
+            "export_reader",
+            ReaderExportConfig,
+            ["corner_dir=corners", "reader_dir=reader"],
+        ),
     ],
 )
 def test_default_config_is_valid(name, model, overrides):

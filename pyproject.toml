@@ -8,6 +8,7 @@ requires-python = ">=3.12"
 dependencies = [
     "hydra-core>=1.3.8",
     "kagglehub>=1.0.3",
+    "moecodes-device",
     "opencv-python-headless>=5.1.0.95",
     "pydantic>=2.14.4",
     "yt-dlp>=2026.11.23",
@@ -18,6 +19,7 @@ cpu = [
     "torch>=2.15.0",
     "torchvision",
     "torchmetrics",
+    "pillow",
     "pycocotools",
     "onnx>=1.23.2",
     "onnxruntime>=1.32.0",
@@ -26,6 +28,7 @@ cu132 = [
     "torch>=2.15.0",
     "torchvision",
     "torchmetrics",
+    "pillow",
     "pycocotools",
     "onnx>=1.23.2",
     "onnxruntime>=1.32.0",
@@ -35,6 +38,7 @@ cu132 = [
 conflicts = [[{ extra = "cpu" }, { extra = "cu132" }]]
 
 [tool.uv.sources]
+moecodes-device = { path = "device", editable = true }
 torch = [
     { index = "pytorch-cpu", extra = "cpu" },
     { index = "pytorch-cu132", extra = "cu132" },

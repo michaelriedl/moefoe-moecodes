@@ -1,0 +1,5 @@
+# The output folders of the corner model and the recognizer training.
+corner_dir: ???
+reader_dir: ???
+# TensorRT 8.2 on the Jetson Nano supports this opset.
+opset: 11

@@ -26,12 +26,34 @@ uv run pytest                     # Run the tests.
 uv run python -m moecodes.data    # Run the data pipeline.
 uv run python -m moecodes.train   # Train the detector.
 uv run python -m moecodes.prelabel weights=<model.pt> video_id=<id>   # Export CVAT pre-labels.
+uv run python -m moecodes.prelabel_corners video_dir=data/codes/<id> corner_dir=<run> out_path=<zip>
+                                  # Export code line polygon pre-labels for CVAT.
+uv run python -m moecodes.train_corners kaggle_dataset=<owner/dataset/versions/N>
+                                  # Train the corner model.
+uv run python -m moecodes.train_reader kaggle_dataset=<owner/dataset/versions/N>
+                                  # Train the recognizer. Run from the repository root.
+uv run --extra cpu python -m moecodes.export_reader corner_dir=<run> reader_dir=<run>
+                                  # Export the code reader to ONNX.
+uv run --extra cpu python scripts/detect_onnx.py <video> data/codes <export_dir>
+                                  # Run the detector on a video. Run from the repository root.
 uv run python scripts/add_cvat_video.py <export.zip> data/frames/<id> data/kaggle-dataset/frames
                                   # Add a checked CVAT task to the dataset folder.
 uvx --with six kaggle datasets version -p data/kaggle-dataset -r zip -m <msg>
                                   # Upload a new dataset version.
+uv run --script scripts/propose_codes.py data/codes/<id>   # Propose the codes of one video.
+uv run python scripts/add_code_video.py <export.zip> data/codes/<id> data/code-dataset/frames
+                                  # Add the checked codes and polygons to the code dataset folder.
+uvx --with six kaggle datasets version -p data/code-dataset -r zip -m <msg>
+                                  # Upload a new code dataset version.
 uv run python -m moecodes.export weights=<model.pt>   # Export the detector to ONNX for the Nano.
+uv run --extra cpu python -m moecodes.export_reader corner_dir=<run> reader_dir=<run>
+                                  # Export the code reader to ONNX for the Nano.
+uv run --extra cpu python scripts/read_onnx.py <video_out_dir> <export_dir>
+                                  # Read the codes of one detector output folder on the workstation.
+uv run --extra cpu python scripts/evaluate_codes.py <video_out_dir> data/code-dataset/frames <val_fraction>
+                                  # Compare the read codes with the checked codes.
 python3 -m moecodes_device <url> --out-dir output   # Run on the Nano, in the device folder.
+python3 -m moecodes_device.read output/<id>         # Run only the read stage on the Nano.
 ```
 
 See `README.md` for the order of the steps.
