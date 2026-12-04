@@ -41,6 +41,7 @@ uv run python scripts/add_cvat_video.py <export.zip> data/frames/<id> data/kaggl
 uvx --with six kaggle datasets version -p data/kaggle-dataset -r zip -m <msg>
                                   # Upload a new dataset version.
 uv run --script scripts/propose_codes.py data/codes/<id>   # Propose the codes of one video.
+uv run python scripts/review_codes.py data/codes/<id>      # Check the proposed codes in a web app.
 uv run python scripts/add_code_video.py <export.zip> data/codes/<id> data/code-dataset/frames
                                   # Add the checked codes and polygons to the code dataset folder.
 uvx --with six kaggle datasets version -p data/code-dataset -r zip -m <msg>

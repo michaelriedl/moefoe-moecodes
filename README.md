@@ -37,8 +37,10 @@ Do these steps to add a video:
    `device/config.json`:
    `uv run --extra cpu python scripts/detect_onnx.py <video> data/codes <export_dir>`
 3. Propose the codes: `uv run --script scripts/propose_codes.py data/codes/<id>`
-4. Check `data/codes/<id>/proposed_codes.csv` with the sheets. Use the `kind` values `code`,
-   `unreadable` and `no_card`. Only a `code` row has a code.
+4. Check the proposed codes in the web app:
+   `uv run python scripts/review_codes.py data/codes/<id>`. Open the URL that the script prints.
+   For each sighting, keep or correct the code (Enter), or mark it `unreadable` (U) or `no_card` (N).
+   The app writes each answer to `data/codes/<id>/proposed_codes.csv` at once.
 5. Label the `code_line` polygons in CVAT. Draw a polygon on each frame where the code line is in view.
    Start at the top-left corner of the text and follow the reading order. Set `readable` only when you
    can read all 13 characters.
