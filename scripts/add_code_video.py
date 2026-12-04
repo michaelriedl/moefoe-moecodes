@@ -20,10 +20,8 @@ import zipfile
 from pathlib import Path, PurePosixPath
 
 from moecodes import cvat
+from moecodes.codes import check_row
 
-KINDS = {"code", "unreadable", "no_card"}
-# A code has 13 letters and digits, in the groups 3-4-3-3.
-CODE_PATTERN = re.compile(r"[A-Z0-9]{3}-[A-Z0-9]{4}-[A-Z0-9]{3}-[A-Z0-9]{3}")
 FRAME_PATTERN = re.compile(r".+_(\d{6})\.jpg")
 POLYGON_FIELDS = ["frame", "x1", "y1", "x2", "y2", "x3", "y3", "x4", "y4", "readable"]
 
@@ -37,13 +35,11 @@ def check_codes(codes_path: Path) -> None:
     """
     with open(codes_path, newline="") as f:
         for row in csv.DictReader(f):
-            where = f"sighting {row['sighting']} in {codes_path}"
-            if row["kind"] not in KINDS:
-                raise ValueError(f"Wrong kind {row['kind']!r} for {where}.")
-            if row["kind"] == "code" and not CODE_PATTERN.fullmatch(row["code"]):
-                raise ValueError(f"Kind code without a valid code for {where}.")
-            if row["kind"] != "code" and row["code"]:
-                raise ValueError(f"Kind {row['kind']} with a code for {where}.")
+            try:
+                check_row(row["kind"], row["code"])
+            except ValueError as error:
+                where = f"sighting {row['sighting']} in {codes_path}"
+                raise ValueError(f"{where}: {error}") from error
 
 
 def main(export_path: Path, input_dir: Path, out_dir: Path) -> None:
