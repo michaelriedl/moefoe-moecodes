@@ -34,6 +34,7 @@ uv run python -m moecodes.export weights=<model.pt>   # Export the detector to O
 uv run --extra cpu python scripts/detect_onnx.py <video> data/codes <export_dir>
                                   # Run the detector on a video. Run from the repository root.
 uv run python scripts/propose_codes.py data/codes/<id>     # Propose the codes after the read stage.
+uv run python scripts/review_codes.py data/codes/<id>      # Check the proposed codes in a web app.
 uv run --script scripts/export_paddleocr.py <export_dir> 320 48 320
                                   # Export the PP-OCRv5 code reader to ONNX for the Nano.
 uv run --extra cpu python scripts/read_onnx.py <video_out_dir> <export_dir>

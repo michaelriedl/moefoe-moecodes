@@ -40,7 +40,10 @@ training. Do these steps to get the checked codes of a video:
 4. Read the codes from the repository root:
    `uv run --extra cpu python scripts/read_onnx.py data/codes/<id> <export_dir>`
 5. Propose the codes: `uv run python scripts/propose_codes.py data/codes/<id>`
-6. Check and correct each code in `data/codes/<id>/proposed_codes.csv`.
+6. Check the proposed codes in the web app:
+   `uv run python scripts/review_codes.py data/codes/<id>`. Open the URL that the script prints.
+   For each sighting, keep or correct the code (Enter), or mark it `unreadable` (U) or `no_card` (N).
+   The app writes each answer to `data/codes/<id>/proposed_codes.csv` at once.
 
 To test a change of the code reader, read the codes again in a copy of the folder. The read stage
 changes `detections.csv`, so do not run it on the checked folder:
