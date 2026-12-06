@@ -41,8 +41,8 @@ uv run --extra cpu python scripts/read_onnx.py <video_out_dir> <export_dir>
                                   # Read the codes of one detector output folder. Run from the repository root.
 uv run python scripts/evaluate_codes.py <video_out_dir> data/codes/<id>
                                   # Compare the read codes with the checked codes.
-python3 -m moecodes_device <url> --out-dir output   # Run on the Nano, in the device folder.
-python3 -m moecodes_device.read output/<id>         # Run only the read stage on the Nano.
+PYTHONPATH=lib python3 -m moecodes_device <url> --out-dir output   # Run on the Nano, in ~/moecodes.
+PYTHONPATH=lib python3 -m moecodes_device.read output/<id>         # Run only the read stage on the Nano.
 ```
 
 See `README.md` for the order of the steps.
