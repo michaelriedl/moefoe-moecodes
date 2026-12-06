@@ -11,12 +11,13 @@ The code in this folder must stay compatible with Python 3.6. It must not import
 
 ```bash
 uv run python -m moecodes.export weights=$PWD/outputs/<run>/model.pt hydra.run.dir=outputs/export
-uv run --extra cpu python -m moecodes.export_reader corner_dir=$PWD/outputs/<corner_run> \
-    reader_dir=$PWD/outputs/<reader_run> hydra.run.dir=outputs/export
+uv run --script scripts/export_paddleocr.py outputs/export 320 48 320
 ```
 
 The detector export writes `model.onnx`, `anchors.npy` and `model.json` to `outputs/export`. The
-code reader export writes `corners.onnx`, `corners.json`, `reader.onnx` and `reader.json`.
+code reader export writes `det.onnx`, `rec.onnx` and `rec_keys.txt`. These are the PP-OCRv5 mobile
+text detector and recognizer of PaddleOCR. The numbers are the input sizes `det_size` and `rec_size`
+of `config.json`.
 
 ## Set up the Jetson Nano
 
@@ -25,7 +26,7 @@ code reader export writes `corners.onnx`, `corners.json`, `reader.onnx` and `rea
    ```bash
    scp -r device <nano>:~/moecodes
    scp outputs/export/{model.onnx,anchors.npy,model.json} <nano>:~/moecodes
-   scp outputs/export/{corners.onnx,corners.json,reader.onnx,reader.json} <nano>:~/moecodes
+   scp outputs/export/{det.onnx,rec.onnx,rec_keys.txt} <nano>:~/moecodes
    ```
 
 2. Install NumPy and PyCUDA on the Nano. pip 9 from Ubuntu 18.04 cannot use the NumPy wheel
@@ -58,13 +59,13 @@ code reader export writes `corners.onnx`, `corners.json`, `reader.onnx` and `rea
    sudo mkswap /swapfile && sudo swapon /swapfile
    ```
 
-5. Build the TensorRT engines of the detector, the corner model and the recognizer. This takes
-   some minutes.
+5. Build the TensorRT engines of the card detector, the text detector and the recognizer. The
+   recognizer build takes about 30 minutes.
 
    ```bash
    /usr/src/tensorrt/bin/trtexec --onnx=model.onnx --saveEngine=model.engine --fp16 --workspace=256
-   /usr/src/tensorrt/bin/trtexec --onnx=corners.onnx --saveEngine=corners.engine --fp16 --workspace=256
-   /usr/src/tensorrt/bin/trtexec --onnx=reader.onnx --saveEngine=reader.engine --fp16 --workspace=256
+   /usr/src/tensorrt/bin/trtexec --onnx=det.onnx --saveEngine=det.engine --fp16 --workspace=256
+   /usr/src/tensorrt/bin/trtexec --onnx=rec.onnx --saveEngine=rec.engine --fp16 --workspace=256
    ```
 
 ## Run the pipeline
@@ -80,10 +81,12 @@ The program runs two stages, each in its own process. The detector stage writes
 in frames per second and the number of sightings. A sighting is one code card in the video. To record
 the memory use, run `tegrastats` in a second terminal.
 
-The read stage reads the code of each box. It adds the `code` and `code_confidence` columns to
-`detections.csv`. It also writes `output/<id>/codes.csv` with the columns `video_id`, `sighting`,
-`code`, `confidence` and `reads`. `reads` is the number of reads with 13 characters. The `code` is
-empty when no read has 13 characters.
+The read stage finds the text lines in each box and reads each line two times: as it is and turned
+by 180 degrees. A read with 13 letters and digits is a code read. The stage adds the `code` and
+`code_confidence` columns of the best read to `detections.csv`. It also writes `output/<id>/codes.csv`
+with the columns `video_id`, `sighting`, `code`, `confidence` and `reads`. The `code` is the read
+with the largest score sum of the sighting, and `confidence` is its share of all scores. `reads` is
+the number of code reads. The `code` is empty when the sighting has no code read.
 
 To run only one stage, use these commands:
 
@@ -98,9 +101,6 @@ instead of the URL.
 
 ## Configuration
 
-The crop margin, the model input sizes and the alphabet come from `corners.json` and `reader.json`.
-These are the training values. They do not come from `config.json`.
-
 `config.json` has these values:
 
 - `max_height`: maximum video height for the download.
@@ -109,4 +109,6 @@ These are the training values. They do not come from `config.json`.
 - `jpeg_quality`: JPEG quality of the saved frames.
 - `capture_pipeline`: GStreamer pipeline that decodes the video in hardware.
 - `ytdlp`, `video_dir`, `engine`, `anchors` and `model_info`: paths of the files.
-- `corner_engine`, `corner_info`, `reader_engine` and `reader_info`: paths of the code reader files.
+- `det_engine`, `rec_engine` and `rec_keys`: paths of the code reader files.
+- `det_size`: side of the square text detector input. `rec_size`: recognizer input `[height, width]`.
+  They must agree with the export.

@@ -21,14 +21,20 @@ def test_evaluate_matches_sightings_by_shared_frames():
     # Output sighting 3 (frames 300-305) shares no frame.
     checked_rows = _rows(4, range(100, 111))
     output_rows = _rows(2, range(102, 113)) + _rows(3, range(300, 306))
-    checked_codes = [{"sighting": "4", "kind": "code", "code": "J7N-HGWV-DG9-TXJ"}]
+    checked_codes = [
+        {"sighting": "4", "kind": "code", "code": "J7N-HGWV-DG9-TXJ"},
+        {"sighting": "7", "kind": "no_card", "code": ""},
+    ]
+    checked_rows += _rows(7, range(300, 302))
     output_codes = [
         {"sighting": "2", "code": "J7N-HGWV-DG8-TXJ", "confidence": "0.5"},
         {"sighting": "3", "code": "AAA-AAAA-AAA-AAA", "confidence": "0.9"},
     ]
     result = evaluate_codes.evaluate(
-        output_rows, output_codes, checked_rows, checked_codes, {4}
+        output_rows, output_codes, checked_rows, checked_codes
     )
     assert result["exact_share"] == 0.0
     assert result["char_share"] == pytest.approx(12 / 13)
     assert result["wrong_confidence"] == pytest.approx(0.5)
+    # Checked sighting 7 has no card, but output sighting 3 gives a code.
+    assert result["false_codes"] == 1

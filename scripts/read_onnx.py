@@ -2,6 +2,7 @@
 
 The script uses onnxruntime instead of TensorRT. It writes the same output
 as the Nano: the `code` columns of `detections.csv` and `codes.csv`.
+Run it from the repository root, because it reads `device/config.json`.
 
 Usage:
     uv run --extra cpu python scripts/read_onnx.py <video_out_dir> <export_dir>
@@ -14,7 +15,9 @@ from pathlib import Path
 
 import numpy as np
 import onnxruntime as ort
-from moecodes_device.read import make_read_box, read_video
+from moecodes_device.read import load_keys, make_read_box, read_video
+
+DEVICE_CONFIG = Path("device/config.json")
 
 
 def onnx_engine(path: Path):
@@ -33,14 +36,15 @@ def main(video_dir: Path, export_dir: Path) -> None:
 
     Args:
         video_dir: Output folder of the detector stage for one video.
-        export_dir: Folder with `corners.onnx`, `corners.json`, `reader.onnx`
-            and `reader.json`.
+        export_dir: Folder with `det.onnx`, `rec.onnx` and `rec_keys.txt`.
     """
+    config = json.loads(DEVICE_CONFIG.read_text())
     read_box = make_read_box(
-        onnx_engine(export_dir / "corners.onnx"),
-        json.loads((export_dir / "corners.json").read_text()),
-        onnx_engine(export_dir / "reader.onnx"),
-        json.loads((export_dir / "reader.json").read_text()),
+        onnx_engine(export_dir / "det.onnx"),
+        config["det_size"],
+        onnx_engine(export_dir / "rec.onnx"),
+        config["rec_size"],
+        load_keys(export_dir / "rec_keys.txt"),
     )
     logging.info("Wrote %s", read_video(video_dir, read_box))
 

@@ -7,11 +7,11 @@ import pytest
 from moecodes_device.read import read_video
 
 COLUMNS = ["video_id", "sighting", "frame", "time_s", "x1", "y1", "x2", "y2", "score"]
-# Box x1 of each row selects the fake read.
+# Box x1 of each row selects the fake reads.
 READS = {
-    1.0: ("J7NHGWVDG9TXJ", np.full(13, 0.9)),
-    2.0: ("J7NHGWVDG9TXJ", np.full(13, 0.8)),
-    3.0: ("J7N", np.full(3, 0.9)),
+    1.0: [("J7NHGWVDG9TXJ", 0.9), ("POKEMONCOMRED", 0.95)],
+    2.0: [("J7NHGWVDG9TXJ", 0.8)],
+    3.0: [],
 }
 
 
@@ -57,12 +57,12 @@ def header(path):
 
 
 def test_read_video_adds_the_reads_and_votes_each_sighting(video_dir):
-    # Sighting 0: two boxes read as the code; sighting 1: one box read as "J7N".
+    # Sighting 0: two boxes with three reads; sighting 1: one box without a read.
     rows, codes = read_outputs(read_video(video_dir, fake_read_box))
-    assert [r["code"] for r in rows] == ["J7N-HGWV-DG9-TXJ", "J7N-HGWV-DG9-TXJ", "J7N"]
+    assert [r["code"] for r in rows] == ["POK-EMON-COM-RED", "J7N-HGWV-DG9-TXJ", ""]
     assert rows[2]["code_confidence"] == "0.0000"
     assert [(c["sighting"], c["code"], c["reads"]) for c in codes] == [
-        ("0", "J7N-HGWV-DG9-TXJ", "2"),
+        ("0", "J7N-HGWV-DG9-TXJ", "3"),
         ("1", "", "0"),
     ]
 

@@ -26,8 +26,29 @@ Do these steps to add a video:
 9. Set the new version in `kaggle_dataset` in `src/moecodes/configs/train.yaml`, and train:
    `uv run python -m moecodes.train`
 
+## Code reader
+
+The code reader uses the PP-OCRv5 mobile text detector and recognizer of PaddleOCR without more
+training. To test it on a video, compare its codes with checked codes:
+
+1. Download the 720p video:
+   `uv run yt-dlp -f "bv*[height<=720][vcodec^=avc1]" -S res,fps --no-playlist -o "data/videos720/%(id)s.%(ext)s" <url>`
+2. Run the detector on the video. Run the command from the repository root, because the script reads
+   `device/config.json`:
+   `uv run --extra cpu python scripts/detect_onnx.py <video> data/codes <export_dir>`
+3. Propose the codes: `uv run --script scripts/propose_codes.py data/codes/<id>`
+4. Check and correct each code in `data/codes/<id>/proposed_codes.csv`.
+5. Export the code reader: `uv run --script scripts/export_paddleocr.py <export_dir> 320 48 320`
+6. Copy `data/codes/<id>/detections.csv` to a new folder `<run_dir>/<id>`, and link the `frames`
+   folder into it. The read stage changes `detections.csv`, so do not run it on the checked folder.
+7. Read the codes from the repository root:
+   `uv run --extra cpu python scripts/read_onnx.py <run_dir>/<id> <export_dir>`
+8. Compare the codes with the checked codes:
+   `uv run python scripts/evaluate_codes.py <run_dir>/<id> data/codes/<id>`
+
 ## Deployment
 
-The detector runs on the Jetson Nano 2GB developer kit. It takes a YouTube URL and writes the frames
-with a code card and a CSV file. See [`device/README.md`](device/README.md) for the export, the setup
+The detector and the code reader run on the Jetson Nano 2GB developer kit. The program takes a
+YouTube URL. It writes the frames with a code card, a CSV file with the boxes and their reads, and a
+CSV file with one code for each sighting. See [`device/README.md`](device/README.md) for the export, the setup
 of the Nano and the run.

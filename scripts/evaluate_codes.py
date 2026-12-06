@@ -1,11 +1,10 @@
 """Compare the codes that the code reader outputs with the checked codes.
 
-Only the validation sightings of the video count, because the models trained on
-the other sightings. Use the `val_fraction` of the training run.
+The checked folder is a detector output folder with a checked
+`proposed_codes.csv`, from `scripts/review_codes.py`.
 
 Usage:
-    uv run --extra cpu python scripts/evaluate_codes.py <output_video_dir> \
-        data/code-dataset/frames <val_fraction>
+    uv run python scripts/evaluate_codes.py <output_video_dir> data/codes/<id>
 """
 
 import csv
@@ -13,10 +12,7 @@ import statistics
 import sys
 from pathlib import Path
 
-from moecodes.code_dataset import load_codes, val_sightings
-
-# A code has 13 characters without the dashes.
-CODE_LENGTH = 13
+from moecodes_device.reader import CODE_LENGTH
 
 
 def _mean(values: list[float]) -> float:
@@ -29,11 +25,10 @@ def evaluate(
     output_codes: list[dict[str, str]],
     checked_rows: list[dict[str, str]],
     checked_codes: list[dict[str, str]],
-    val_sightings: set[int],
 ) -> dict[str, float]:
     """Compare the output codes with the checked codes of one video.
 
-    Match each checked validation sighting to the output sighting with the most
+    Match each checked sighting to the output sighting with the most
     shared frames. A sighting without a shared frame is unmatched. An unmatched
     sighting has a confidence of 0, and its code counts as wrong.
 
@@ -41,13 +36,13 @@ def evaluate(
         output_rows: Rows of the output `detections.csv` with `sighting` and `frame`.
         output_codes: Rows of the output `codes.csv`.
         checked_rows: Rows of the dataset `detections.csv` with `sighting` and `frame`.
-        checked_codes: Rows of the checked `codes.csv` of this video.
-        val_sightings: Checked sighting numbers for validation.
+        checked_codes: Rows of the checked `proposed_codes.csv` of this video.
 
     Returns:
         The share of exact codes and of correct characters over the `code`
-        sightings, and the number of `unreadable` and `no_card` sightings. For
-        each of the four groups, the mean confidence. A mean over no sightings is 0.
+        sightings, the number of `unreadable` and `no_card` sightings, and the
+        number of these sightings with an output code. For each of the four
+        groups, the mean confidence. A mean over no sightings is 0.
     """
 
     def frames(rows: list[dict[str, str]]) -> dict[str, set[str]]:
@@ -78,13 +73,13 @@ def evaluate(
         "unreadable": [],
         "no_card": [],
     }
+    false_codes = 0
     for checked in checked_codes:
-        if int(checked["sighting"]) not in val_sightings:
-            continue
         found = match(checked["sighting"])
         confidence = float(found["confidence"]) if found else 0.0
         if checked["kind"] != "code":
             confidences[checked["kind"]].append(confidence)
+            false_codes += bool(found and found["code"])
             continue
         want = checked["code"].replace("-", "")
         got = (found["code"] if found else "").replace("-", "")
@@ -98,6 +93,7 @@ def evaluate(
         "char_share": sum(chars) / (CODE_LENGTH * len(chars)) if chars else 0.0,
         "unreadable": len(confidences["unreadable"]),
         "no_card": len(confidences["no_card"]),
+        "false_codes": false_codes,
         **{f"{name}_confidence": _mean(values) for name, values in confidences.items()},
     }
 
@@ -107,26 +103,22 @@ def _read_csv(path: Path) -> list[dict[str, str]]:
         return list(csv.DictReader(file))
 
 
-def main(output_dir: Path, dataset_dir: Path, val_fraction: float) -> None:
+def main(output_dir: Path, checked_dir: Path) -> None:
     """Print the metrics of the code reader for one video.
 
     Args:
-        output_dir: Output folder of one video, named like the video id.
-        dataset_dir: Folder with one `<video_id>` folder for each video.
-        val_fraction: Share of the sightings of each video for validation.
+        output_dir: Output folder of the read stage for one video.
+        checked_dir: Detector output folder of the same video with the checked codes.
     """
-    video_id = output_dir.name
-    val = val_sightings(load_codes(dataset_dir), val_fraction)[0]
     result = evaluate(
         _read_csv(output_dir / "detections.csv"),
         _read_csv(output_dir / "codes.csv"),
-        _read_csv(dataset_dir / video_id / "detections.csv"),
-        _read_csv(dataset_dir / video_id / "codes.csv"),
-        {sighting for video, sighting in val if video == video_id},
+        _read_csv(checked_dir / "detections.csv"),
+        _read_csv(checked_dir / "proposed_codes.csv"),
     )
     for name, value in result.items():
-        print(f"{video_id}: {name} {value:.3f}")
+        print(f"{output_dir.name}: {name} {value:.3f}")
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]), Path(sys.argv[2]), float(sys.argv[3]))
+    main(Path(sys.argv[1]), Path(sys.argv[2]))

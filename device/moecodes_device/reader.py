@@ -1,10 +1,12 @@
-"""Geometry, CTC decoding and voting of the code reader.
+"""Pre-processing, post-processing and voting of the PP-OCRv5 code reader.
 
-The functions crop a card, straighten the code line and turn the model
-output into one code.
+The text detector finds the text lines in a card crop. The recognizer reads
+each line. The vote turns the reads of a sighting into one code.
 """
 
-from typing import List, Tuple
+import math
+import re
+from typing import Dict, List, Optional, Sequence, Tuple
 
 import cv2
 import numpy as np
@@ -15,87 +17,145 @@ CODE_LENGTH = 13
 
 # Maximum value of a `uint8` pixel.
 PIXEL_MAX = 255.0
-# The strip input maps the pixel range 0-1 to -1-1: (x - mean) / std.
-STRIP_MEAN = 0.5
-STRIP_STD = 0.5
+# Normalization of the detector input, in the BGR channel order as PaddleOCR does it.
+DET_MEAN = np.array([0.485, 0.456, 0.406], np.float32)
+DET_STD = np.array([0.229, 0.224, 0.225], np.float32)
+# The recognizer input maps the pixel range 0-1 to -1-1: (x - mean) / std.
+REC_MEAN = 0.5
+REC_STD = 0.5
+# Values of the PaddleOCR DB post-processing of PP-OCRv5.
+DB_THRESH = 0.3
+DB_BOX_THRESH = 0.6
+DB_UNCLIP_RATIO = 1.5
+DB_MIN_SIZE = 3
+# PaddleOCR turns a text line by 90 degrees when it is this much taller than wide.
+TALL_RATIO = 1.5
 
 
-def crop_matrix(box: np.ndarray, margin: float, size: int) -> np.ndarray:
-    """Make the matrix from frame pixels to the pixels of a square crop.
+def card_crop(frame: np.ndarray, box: Sequence[float]) -> np.ndarray:
+    """Cut the box `(x1, y1, x2, y2)` out of the frame, clipped to the frame."""
+    height, width = frame.shape[:2]
+    x1, y1 = max(0, int(box[0])), max(0, int(box[1]))
+    x2, y2 = min(width, int(box[2])), min(height, int(box[3]))
+    return frame[y1 : max(y1 + 1, y2), x1 : max(x1 + 1, x2)]
 
-    Args:
-        box: Box `(x1, y1, x2, y2)` in frame pixels.
-        margin: Extra space on each side, as a fraction of the longer box side.
-        size: Side of the crop in pixels.
+
+def det_input(image: np.ndarray, size: int) -> Tuple[np.ndarray, float]:
+    """Make the detector input of a BGR image.
+
+    The longer side of the image becomes `size`. The rest of the square input is 0.
 
     Returns:
-        The `2x3` affine matrix. The crop center is the box center.
+        The input `(1, 3, size, size)` and the scale from image to input pixels.
     """
-    x1, y1, x2, y2 = (float(v) for v in box)
-    side = max(x2 - x1, y2 - y1) * (1 + 2 * margin)
-    scale = size / side
-    center_x, center_y = (x1 + x2) / 2, (y1 + y2) / 2
-    return np.array(
-        [
-            [scale, 0.0, size / 2 - scale * center_x],
-            [0.0, scale, size / 2 - scale * center_y],
-        ]
+    height, width = image.shape[:2]
+    scale = size / max(height, width)
+    new_width = min(size, max(1, round(width * scale)))
+    new_height = min(size, max(1, round(height * scale)))
+    resized = cv2.resize(image, (new_width, new_height)).astype(np.float32)
+    x = np.zeros((1, 3, size, size), np.float32)
+    x[0, :, :new_height, :new_width] = (
+        (resized / PIXEL_MAX - DET_MEAN) / DET_STD
+    ).transpose(2, 0, 1)
+    return x, scale
+
+
+def order_points(points: np.ndarray) -> np.ndarray:
+    """Put the 4 corners of a box in the PaddleOCR order: top-left first, clockwise."""
+    by_x = sorted(points.tolist(), key=lambda p: p[0])
+    left = sorted(by_x[:2], key=lambda p: p[1])
+    right = sorted(by_x[2:], key=lambda p: p[1])
+    return np.array([left[0], right[0], right[1], left[1]], np.float32)
+
+
+def text_boxes(prob_map: np.ndarray, scale: float) -> List[np.ndarray]:
+    """Find the text line boxes in the detector output.
+
+    Args:
+        prob_map: Text probability of each input pixel, with the shape `(size, size)`.
+        scale: Scale from image to input pixels.
+
+    Returns:
+        The 4 corners of each box in image pixels, in the order of `order_points`.
+    """
+    bitmap = (prob_map > DB_THRESH).astype(np.uint8)
+    # OpenCV 3 gives 3 values and OpenCV 4 gives 2, so take the contours from the end.
+    contours = cv2.findContours(bitmap, cv2.RETR_LIST, cv2.CHAIN_APPROX_SIMPLE)[-2]
+    boxes = []
+    for contour in contours:
+        rect = cv2.minAreaRect(contour)
+        if min(rect[1]) < DB_MIN_SIZE:
+            continue
+        points = cv2.boxPoints(rect)
+        x1, y1 = np.floor(points.min(axis=0)).astype(int)
+        x2, y2 = np.ceil(points.max(axis=0)).astype(int)
+        x1, y1 = max(0, x1), max(0, y1)
+        x2, y2 = min(prob_map.shape[1] - 1, x2), min(prob_map.shape[0] - 1, y2)
+        # The box score is the mean probability inside the box.
+        mask = np.zeros((y2 - y1 + 1, x2 - x1 + 1), np.uint8)
+        cv2.fillPoly(mask, [(points - [x1, y1]).astype(np.int32)], 1)
+        if cv2.mean(prob_map[y1 : y2 + 1, x1 : x2 + 1], mask)[0] < DB_BOX_THRESH:
+            continue
+        # Expand each side by the DB unclip distance.
+        (cx, cy), (w, h), angle = rect
+        distance = w * h * DB_UNCLIP_RATIO / (2 * (w + h))
+        size = (w + 2 * distance, h + 2 * distance)
+        if min(size) < DB_MIN_SIZE + 2:
+            continue
+        boxes.append(order_points(cv2.boxPoints(((cx, cy), size, angle)) / scale))
+    return boxes
+
+
+def warp_box(image: np.ndarray, points: np.ndarray) -> np.ndarray:
+    """Cut out one text line box and make it straight.
+
+    A tall line turns by 90 degrees. Upside-down text stays upside down.
+    """
+    width = int(
+        max(
+            np.linalg.norm(points[0] - points[1]), np.linalg.norm(points[2] - points[3])
+        )
     )
-
-
-def apply_crop(frame: np.ndarray, matrix: np.ndarray, size: int) -> np.ndarray:
-    """Cut a square crop from a frame. Pixels outside the frame are black."""
-    return cv2.warpAffine(
-        frame,
+    height = int(
+        max(
+            np.linalg.norm(points[0] - points[3]), np.linalg.norm(points[1] - points[2])
+        )
+    )
+    width, height = max(1, width), max(1, height)
+    target = np.array([[0, 0], [width, 0], [width, height], [0, height]], np.float32)
+    matrix = cv2.getPerspectiveTransform(points.astype(np.float32), target)
+    line = cv2.warpPerspective(
+        image,
         matrix,
-        (size, size),
-        flags=cv2.INTER_LINEAR,
-        borderMode=cv2.BORDER_CONSTANT,
-        borderValue=0,
+        (width, height),
+        flags=cv2.INTER_CUBIC,
+        borderMode=cv2.BORDER_REPLICATE,
     )
+    if height / width >= TALL_RATIO:
+        line = np.ascontiguousarray(np.rot90(line))
+    return line
 
 
-def crop_to_frame(points: np.ndarray, matrix: np.ndarray) -> np.ndarray:
-    """Map `(4, 2)` crop points to frame points."""
-    inverse = cv2.invertAffineTransform(matrix)
-    mapped = cv2.transform(points.astype(np.float64)[np.newaxis], inverse)
-    return mapped[0]
+def rec_input(line: np.ndarray, height: int, width: int) -> np.ndarray:
+    """Make the recognizer input `(1, 3, height, width)` of a BGR text line.
 
-
-def warp_strip(
-    frame: np.ndarray, corners: np.ndarray, strip_size: Tuple[int, int]
-) -> np.ndarray:
-    """Straighten the code line to a grayscale strip.
-
-    Args:
-        frame: BGR frame.
-        corners: `(4, 2)` corners in frame pixels. Corner 0 goes to the strip
-            top-left. The other corners follow clockwise.
-        strip_size: Strip `(height, width)`.
-
-    Returns:
-        The `uint8` strip of `strip_size`, also for a degenerate quadrilateral.
+    The line keeps its aspect ratio up to `width`. The rest of the input is 0.
     """
-    height, width = strip_size
-    gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
-    target = np.array(
-        [[0, 0], [width - 1, 0], [width - 1, height - 1], [0, height - 1]],
-        np.float32,
+    new_width = min(
+        width, max(1, int(math.ceil(height * line.shape[1] / line.shape[0])))
     )
-    matrix = cv2.getPerspectiveTransform(corners.astype(np.float32), target)
-    return cv2.warpPerspective(gray, matrix, (width, height), flags=cv2.INTER_LINEAR)
+    resized = cv2.resize(line, (new_width, height)).astype(np.float32)
+    x = np.zeros((1, 3, height, width), np.float32)
+    x[0, :, :, :new_width] = ((resized / PIXEL_MAX - REC_MEAN) / REC_STD).transpose(
+        2, 0, 1
+    )
+    return x
 
 
-def strip_input(strip: np.ndarray) -> np.ndarray:
-    """Change a strip to the model input with the shape `(1, 1, height, width)`."""
-    x = (strip.astype(np.float32) / PIXEL_MAX - STRIP_MEAN) / STRIP_STD
-    return x[np.newaxis, np.newaxis].astype(np.float32)
-
-
-def ctc_decode(probs: np.ndarray, alphabet: str) -> Tuple[str, np.ndarray]:
+def ctc_decode(probs: np.ndarray, keys: Sequence[str]) -> Tuple[str, np.ndarray]:
     """Decode `(time, classes)` probabilities with the greedy CTC method.
 
-    Class 0 is the blank. Class `i + 1` is `alphabet[i]`.
+    Class 0 is the blank. Class `i + 1` is `keys[i]`.
 
     Returns:
         The text and the probability of each character. This is the largest
@@ -113,10 +173,20 @@ def ctc_decode(probs: np.ndarray, alphabet: str) -> Tuple[str, np.ndarray]:
         if cls == previous:
             char_probs[-1] = max(char_probs[-1], float(prob))
         else:
-            text.append(alphabet[cls - 1])
+            text.append(keys[cls - 1])
             char_probs.append(float(prob))
         previous = cls
     return "".join(text), np.array(char_probs, np.float64)
+
+
+def normalize_code(text: str) -> Optional[str]:
+    """Keep only the ASCII letters and digits in upper case.
+
+    Returns:
+        The 13 characters of a code without dashes, or None for other text.
+    """
+    chars = re.sub(r"[^A-Za-z0-9]", "", text).upper()
+    return chars if len(chars) == CODE_LENGTH else None
 
 
 def format_code(text: str) -> str:
@@ -129,26 +199,20 @@ def format_code(text: str) -> str:
     return "-".join(parts)
 
 
-def vote(reads: List[Tuple[str, np.ndarray]]) -> Tuple[str, float, int]:
-    """Combine the reads of one sighting into one code.
+def vote(reads: List[Tuple[str, float]]) -> Tuple[str, float, int]:
+    """Combine the code reads of one sighting into one code.
 
-    Only reads with `CODE_LENGTH` characters count. At each position, the
-    character with the largest sum of probabilities wins.
+    Args:
+        reads: Pairs of a code from `normalize_code` and its read score.
 
     Returns:
-        The formatted code, the confidence and the number of valid reads. The
-        confidence is the mean winning share of the probability sum.
+        The formatted code with the largest score sum, its share of the total
+        score sum as the confidence, and the number of reads.
     """
-    valid = [(t, p) for t, p in reads if len(t) == CODE_LENGTH]
-    if not valid:
+    totals: Dict[str, float] = {}
+    for code, score in reads:
+        totals[code] = totals.get(code, 0.0) + score
+    if not totals:
         return "", 0.0, 0
-    text = []
-    shares = []
-    for i in range(CODE_LENGTH):
-        sums = {}  # type: dict
-        for t, p in valid:
-            sums[t[i]] = sums.get(t[i], 0.0) + float(p[i])
-        winner = max(sums, key=lambda c: sums[c])
-        text.append(winner)
-        shares.append(sums[winner] / sum(sums.values()))
-    return format_code("".join(text)), float(np.mean(shares)), len(valid)
+    best = max(totals, key=lambda c: totals[c])
+    return format_code(best), totals[best] / sum(totals.values()), len(reads)
