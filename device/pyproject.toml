@@ -1,0 +1,16 @@
+[project]
+name = "moecodes-device"
+version = "0.1.0"
+description = "Code card detector pipeline for the Jetson Nano."
+requires-python = ">=3.6"
+dependencies = [
+    "numpy",
+    "opencv-python-headless",
+]
+
+[build-system]
+requires = ["uv_build>=0.8.20,<0.9.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-root = ""

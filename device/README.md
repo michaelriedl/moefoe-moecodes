@@ -2,17 +2,22 @@
 
 This folder has the code that runs on the Jetson Nano 2GB developer kit with JetPack 4.6
 (Python 3.6, TensorRT 8.2). The program takes a YouTube URL or a video file. It writes the frames
-with a code card and a `detections.csv` file with one row for each box.
+with a code card and a `detections.csv` file with one row for each box. Then it reads the code of
+each box and writes a `codes.csv` file with one code for each sighting.
 
 The code in this folder must stay compatible with Python 3.6. It must not import `moecodes`.
 
-## Export the model on the workstation
+## Export the models on the workstation
 
 ```bash
 uv run python -m moecodes.export weights=$PWD/outputs/<run>/model.pt hydra.run.dir=outputs/export
+uv run --script scripts/export_paddleocr.py outputs/export 320 48 320
 ```
 
-The export writes `model.onnx`, `anchors.npy` and `model.json` to `outputs/export`.
+The detector export writes `model.onnx`, `anchors.npy` and `model.json` to `outputs/export`. The
+code reader export writes `det.onnx`, `rec.onnx` and `rec_keys.txt`. These are the PP-OCRv5 mobile
+text detector and recognizer of PaddleOCR. The numbers are the input sizes `det_size` and `rec_size`
+of `config.json`.
 
 ## Set up the Jetson Nano
 
@@ -21,6 +26,7 @@ The export writes `model.onnx`, `anchors.npy` and `model.json` to `outputs/expor
    ```bash
    scp -r device <nano>:~/moecodes
    scp outputs/export/{model.onnx,anchors.npy,model.json} <nano>:~/moecodes
+   scp outputs/export/{det.onnx,rec.onnx,rec_keys.txt} <nano>:~/moecodes
    ```
 
 2. Install NumPy and PyCUDA on the Nano. pip 9 from Ubuntu 18.04 cannot use the NumPy wheel
@@ -53,10 +59,13 @@ The export writes `model.onnx`, `anchors.npy` and `model.json` to `outputs/expor
    sudo mkswap /swapfile && sudo swapon /swapfile
    ```
 
-5. Build the TensorRT engine. This takes some minutes.
+5. Build the TensorRT engines of the card detector, the text detector and the recognizer. The
+   recognizer build takes about 30 minutes.
 
    ```bash
    /usr/src/tensorrt/bin/trtexec --onnx=model.onnx --saveEngine=model.engine --fp16 --workspace=256
+   /usr/src/tensorrt/bin/trtexec --onnx=det.onnx --saveEngine=det.engine --fp16 --workspace=256
+   /usr/src/tensorrt/bin/trtexec --onnx=rec.onnx --saveEngine=rec.engine --fp16 --workspace=256
    ```
 
 ## Run the pipeline
@@ -67,9 +76,24 @@ Run the commands in `~/moecodes`. The paths in `config.json` are relative to thi
 python3 -m moecodes_device https://youtu.be/<id> --out-dir output
 ```
 
-The program writes `output/<id>/frames/*.jpg` and `output/<id>/detections.csv`. At the end, it logs
-the number of frames, the speed in frames per second and the number of sightings. A sighting is one
-code card in the video. To record the memory use, run `tegrastats` in a second terminal.
+The program runs two stages, each in its own process. The detector stage writes
+`output/<id>/frames/*.jpg` and `output/<id>/detections.csv`. It logs the number of frames, the speed
+in frames per second and the number of sightings. A sighting is one code card in the video. To record
+the memory use, run `tegrastats` in a second terminal.
+
+The read stage finds the text lines in each box and reads each line two times: as it is and turned
+by 180 degrees. A read with 13 letters and digits is a code read. The stage adds the `code` and
+`code_confidence` columns of the best read to `detections.csv`. It also writes `output/<id>/codes.csv`
+with the columns `video_id`, `sighting`, `code`, `confidence` and `reads`. The `code` is the read
+with the largest score sum of the sighting, and `confidence` is its share of all scores. `reads` is
+the number of code reads. The `code` is empty when the sighting has no code read.
+
+To run only one stage, use these commands:
+
+```bash
+python3 -m moecodes_device.detect videos/<id>.mp4 --out-dir output
+python3 -m moecodes_device.read output/<id>
+```
 
 If yt-dlp does not work on the Nano, download the video on another computer with the same format
 (`-f "bv*[height<=720][vcodec^=avc1]" -S res,fps`). Copy the file to the Nano, then give its path
@@ -85,3 +109,6 @@ instead of the URL.
 - `jpeg_quality`: JPEG quality of the saved frames.
 - `capture_pipeline`: GStreamer pipeline that decodes the video in hardware.
 - `ytdlp`, `video_dir`, `engine`, `anchors` and `model_info`: paths of the files.
+- `det_engine`, `rec_engine` and `rec_keys`: paths of the code reader files.
+- `det_size`: side of the square text detector input. `rec_size`: recognizer input `[height, width]`.
+  They must agree with the export.

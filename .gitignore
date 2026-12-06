@@ -5,3 +5,6 @@ __pycache__/
 dist/
 data/
 outputs/
+
+# Plans and specs stay local. Do not commit them.
+docs/superpowers/

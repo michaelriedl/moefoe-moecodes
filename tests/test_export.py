@@ -13,6 +13,7 @@ from moecodes.model import build_model
 # The legacy ONNX exporter supports opset 11 for TensorRT 8.2.
 @pytest.mark.filterwarnings("ignore::DeprecationWarning")
 def test_device_detector_matches_torchvision(tmp_path):
+    torch.manual_seed(0)
     model = build_model().eval()
     export(model, tmp_path, 11)
     info = json.loads((tmp_path / "model.json").read_text())

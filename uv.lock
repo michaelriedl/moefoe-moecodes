@@ -545,6 +545,7 @@ source = { editable = "." }
 dependencies = [
     { name = "hydra-core" },
     { name = "kagglehub" },
+    { name = "moecodes-device" },
     { name = "opencv-python-headless" },
     { name = "pydantic" },
     { name = "yt-dlp" },
@@ -581,6 +582,7 @@ dev = [
 requires-dist = [
     { name = "hydra-core", specifier = ">=1.3.8" },
     { name = "kagglehub", specifier = ">=1.0.3" },
+    { name = "moecodes-device", editable = "device" },
     { name = "onnx", marker = "extra == 'cpu'", specifier = ">=1.23.2" },
     { name = "onnx", marker = "extra == 'cu132'", specifier = ">=1.23.2" },
     { name = "onnxruntime", marker = "extra == 'cpu'", specifier = ">=1.32.0" },
@@ -604,6 +606,21 @@ dev = [
     { name = "pytest", specifier = ">=9.2.0" },
     { name = "ruff", specifier = ">=0.17.6" },
     { name = "ty", specifier = ">=0.0.112" },
+]
+
+[[package]]
+name = "moecodes-device"
+version = "0.1.0"
+source = { editable = "device" }
+dependencies = [
+    { name = "numpy" },
+    { name = "opencv-python-headless" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "numpy" },
+    { name = "opencv-python-headless" },
 ]
 
 [[package]]
