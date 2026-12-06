@@ -1,6 +1,8 @@
 import importlib.util
 from pathlib import Path
 
+import pytest
+
 spec = importlib.util.spec_from_file_location(
     "propose_codes", Path(__file__).parents[1] / "scripts" / "propose_codes.py"
 )
@@ -9,16 +11,25 @@ propose_codes = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(propose_codes)
 
 
-def test_normalize_code_fixes_case_spaces_and_dashes():
-    assert propose_codes.normalize_code("j7n hgwv dg9txj") == "J7N-HGWV-DG9-TXJ"
-    assert propose_codes.normalize_code("Pokemon.com/Redeem") is None
-
-
-def test_pick_code_takes_the_highest_score_sum():
-    reads = [
-        ("J7N-HGWV-DG9-TXJ", 0.6),
-        ("J7N-HGWV-DG9-TXJ", 0.5),
-        ("J7N-HGWV-DG8-TXJ", 0.9),
+def test_a_sighting_without_a_code_is_unreadable():
+    codes = [
+        {
+            "video_id": "v",
+            "sighting": "0",
+            "code": "J7N-HGWV-DG9-TXJ",
+            "confidence": "0.9",
+        },
+        {"video_id": "v", "sighting": "1", "code": "", "confidence": "0.0"},
     ]
-    assert propose_codes.pick_code(reads) == ("J7N-HGWV-DG9-TXJ", 1.1)
-    assert propose_codes.pick_code([]) == ("", 0.0)
+    rows = propose_codes.propose(codes)
+    assert [(r["kind"], r["code"], r["proposal_score"]) for r in rows] == [
+        ("code", "J7N-HGWV-DG9-TXJ", "0.9"),
+        ("unreadable", "", "0.0"),
+    ]
+
+
+def test_main_keeps_an_existing_proposal_file(tmp_path):
+    (tmp_path / "proposed_codes.csv").write_text("checked\n")
+    with pytest.raises(FileExistsError):
+        propose_codes.main(tmp_path)
+    assert (tmp_path / "proposed_codes.csv").read_text() == "checked\n"

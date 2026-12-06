@@ -1,6 +1,7 @@
 # /// script
 # requires-python = ">=3.12,<3.13"
 # dependencies = [
+#     "paddleocr",
 #     "paddlepaddle",
 #     "paddle2onnx",
 #     "packaging",
@@ -13,10 +14,9 @@
 # ///
 """Export the PP-OCRv5 mobile text detector and recognizer to ONNX for the Nano.
 
-The ONNX files have opset 11 and fixed input shapes, for TensorRT 8.2. Run
-`scripts/propose_codes.py` one time first: PaddleOCR downloads the models to
-`~/.paddlex/official_models`. The numbers are the input sizes `det_size` and
-`rec_size` of `device/config.json`.
+The ONNX files have opset 11 and fixed input shapes, for TensorRT 8.2. PaddleOCR
+downloads the models to `~/.paddlex/official_models`. The numbers are the input
+sizes `det_size` and `rec_size` of `device/config.json`.
 
 Usage:
     uv run --script scripts/export_paddleocr.py <export_dir> 320 48 320
@@ -31,6 +31,8 @@ import yaml
 from onnxsim import simplify  # ty: ignore[import-not-found]
 
 MODELS_DIR = Path.home() / ".paddlex" / "official_models"
+DET_MODEL = "PP-OCRv5_mobile_det"
+REC_MODEL = "PP-OCRv5_mobile_rec"
 # TensorRT 8.2 supports opset 11.
 OPSET = 11
 
@@ -55,13 +57,18 @@ def export(model_dir: Path, path: Path, shape: list[int]) -> None:
 
 def main(export_dir: Path, det_size: int, rec_height: int, rec_width: int) -> None:
     """Write `det.onnx`, `rec.onnx` and `rec_keys.txt` to the export folder."""
+    from paddleocr import TextDetection, TextRecognition  # ty: ignore[import-not-found]
+
+    # Each model downloads to `MODELS_DIR` when it does not exist there.
+    TextDetection(model_name=DET_MODEL, enable_mkldnn=False)
+    TextRecognition(model_name=REC_MODEL, enable_mkldnn=False)
     export_dir.mkdir(parents=True, exist_ok=True)
     export(
-        MODELS_DIR / "PP-OCRv5_mobile_det",
+        MODELS_DIR / DET_MODEL,
         export_dir / "det.onnx",
         [1, 3, det_size, det_size],
     )
-    rec_dir = MODELS_DIR / "PP-OCRv5_mobile_rec"
+    rec_dir = MODELS_DIR / REC_MODEL
     export(rec_dir, export_dir / "rec.onnx", [1, 3, rec_height, rec_width])
     info = yaml.safe_load((rec_dir / "inference.yml").read_text(encoding="utf-8"))
     # PaddleOCR adds the space as the last class.
