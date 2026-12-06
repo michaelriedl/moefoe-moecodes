@@ -1,4 +1,4 @@
-"""Command line: find the code cards in a YouTube video or a video file.
+"""Command line: find and read the code cards in a YouTube video or a video file.
 
 Usage:
     python3 -m moecodes_device <url_or_path> --out-dir <dir> [--config config.json]
@@ -7,17 +7,19 @@ Usage:
 import argparse
 import json
 import logging
+import subprocess
+import sys
 from pathlib import Path
 
-import numpy as np
-
-from moecodes_device.detector import postprocess, preprocess
 from moecodes_device.download import download
-from moecodes_device.pipeline import run
 
 
 def main() -> None:
-    """Download the video if necessary, then detect the code cards."""
+    """Download the video if necessary, then run the detector and the read stage.
+
+    Each stage runs in a child process. Thus the CUDA context and the engine
+    memory of the detector stage are free before the read stage starts.
+    """
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("video", help="YouTube URL or path of a video file")
     parser.add_argument("--out-dir", type=Path, required=True)
@@ -34,33 +36,13 @@ def main() -> None:
             args.video, video_dir, config["max_height"], config["ytdlp"]
         )
 
-    # Import TensorRT only here, so that a download works without it.
-    from moecodes_device.engine import TrtEngine
-
-    engine = TrtEngine(Path(config["engine"]))
-    anchors = np.load(config["anchors"])
-    info = json.loads(Path(config["model_info"]).read_text())
-
-    def detect(frame):
-        cls_logits, bbox_regression = engine(preprocess(frame, info))
-        return postprocess(
-            cls_logits,
-            bbox_regression,
-            anchors,
-            info,
-            config["score_threshold"],
-            frame.shape[:2],
-        )
-
-    csv_path = run(
-        video_path,
-        args.out_dir,
-        detect,
-        config["capture_pipeline"],
-        config["jpeg_quality"],
-        config["max_gap_seconds"],
-    )
-    logging.info("Wrote %s", csv_path)
+    stages = [
+        ["moecodes_device.detect", str(video_path), "--out-dir", str(args.out_dir)],
+        ["moecodes_device.read", str(args.out_dir / video_path.stem)],
+    ]
+    for stage in stages:
+        command = [sys.executable, "-m"] + stage + ["--config", str(args.config)]
+        subprocess.run(command, check=True)
 
 
 if __name__ == "__main__":
