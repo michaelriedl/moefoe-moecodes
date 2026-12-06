@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Check the codes</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; background: #1e1e1e; color: #eee; }
+  header { position: sticky; top: 0; background: #2b2b2b; padding: 12px 16px; z-index: 1;
+           display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+  h1 { font-size: 18px; margin: 0; }
+  .muted { color: #aaa; }
+  .kind { padding: 2px 8px; border-radius: 4px; background: #444; }
+  .kind.code { background: #2e6b3a; } .kind.unreadable { background: #7a5a1e; }
+  .kind.no_card { background: #7a2e2e; }
+  .checked { color: #7fd17f; }
+  input { font: 22px monospace; width: 13em; padding: 4px 8px; text-transform: uppercase;
+          background: #111; color: #fff; border: 2px solid #555; }
+  input.bad { border-color: #d55; }
+  button { font-size: 14px; padding: 6px 10px; background: #444; color: #eee;
+           border: 1px solid #666; border-radius: 4px; cursor: pointer; }
+  #error { color: #f77; }
+  #grid { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px; }
+  #grid img { height: 220px; cursor: zoom-in; }
+  .flip { transform: rotate(180deg); }
+  #big { position: fixed; inset: 0; background: rgba(0,0,0,.9); display: none;
+         align-items: center; justify-content: center; cursor: zoom-out; z-index: 2; }
+  #big img { max-width: 95vw; max-height: 95vh; min-height: 60vh; object-fit: contain; }
+  kbd { background: #444; border-radius: 3px; padding: 0 4px; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title"></h1>
+  <span id="state"></span>
+  <span class="muted" id="proposal"></span>
+  <input id="code" placeholder="ABC-DEFG-HIJ-KLM" autocomplete="off" spellcheck="false">
+  <button id="keep">Keep <kbd>Enter</kbd></button>
+  <button id="unreadable">Unreadable <kbd>U</kbd></button>
+  <button id="nocard">No card <kbd>N</kbd></button>
+  <button id="flip">Turn 180° <kbd>R</kbd></button>
+  <button id="prev">◀</button><button id="next">▶</button>
+  <span class="muted"><kbd>E</kbd> edit code, <kbd>←</kbd> <kbd>→</kbd> move</span>
+  <span id="error"></span>
+</header>
+<div id="grid"></div>
+<div id="big"><img alt=""></div>
+<script>
+const GROUPS = [3, 4, 3, 3];
+let rows = [], index = 0, flipped = false;
+const $ = (id) => document.getElementById(id);
+const code = $("code");
+
+function format(text) {
+  const chars = text.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 13);
+  const parts = [];
+  let start = 0;
+  for (const size of GROUPS) {
+    if (start < chars.length) parts.push(chars.slice(start, start + size));
+    start += size;
+  }
+  return parts.join("-");
+}
+
+function valid(text) { return /^[A-Z0-9]{3}-[A-Z0-9]{4}-[A-Z0-9]{3}-[A-Z0-9]{3}$/.test(text); }
+
+function render() {
+  const row = rows[index];
+  const done = rows.filter((r) => r.checked === "true").length;
+  $("title").textContent = `Sighting ${row.sighting} (${index + 1} / ${rows.length}), ${done} checked`;
+  $("state").innerHTML = `<span class="kind ${row.kind}">${row.kind}</span>` +
+    (row.checked === "true" ? ' <span class="checked">✓ checked</span>' : "");
+  $("proposal").textContent = `proposal: ${row.proposal || "none"} (${row.proposal_score})`;
+  code.value = row.code;
+  code.classList.remove("bad");
+  $("error").textContent = "";
+  const grid = $("grid");
+  grid.innerHTML = "";
+  for (const crop of row.crops) {
+    const img = document.createElement("img");
+    img.src = `/crop/${crop}.jpg`;
+    img.loading = "lazy";
+    img.className = flipped ? "flip" : "";
+    img.onclick = () => show(img.src);
+    grid.appendChild(img);
+  }
+  window.scrollTo(0, 0);
+}
+
+function show(src) {
+  const big = $("big");
+  big.querySelector("img").src = src;
+  big.querySelector("img").className = flipped ? "flip" : "";
+  big.style.display = "flex";
+}
+
+async function save(kind, text) {
+  const row = rows[index];
+  const response = await fetch("/api/answer", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ sighting: Number(row.sighting), kind, code: text }),
+  });
+  if (!response.ok) {
+    $("error").textContent = (await response.json()).error;
+    return;
+  }
+  Object.assign(row, { kind, code: text, checked: "true" });
+  move(1);
+}
+
+function keep() {
+  code.blur();
+  const text = format(code.value);
+  if (text) {
+    if (!valid(text)) { code.classList.add("bad"); $("error").textContent = "The code needs 13 characters."; return; }
+    save("code", text);
+  } else {
+    // An empty field keeps the kind of the row, for example `unreadable`.
+    save(rows[index].kind === "code" ? "unreadable" : rows[index].kind, "");
+  }
+}
+
+function move(step) {
+  index = Math.min(rows.length - 1, Math.max(0, index + step));
+  render();
+}
+
+code.addEventListener("input", () => {
+  code.value = format(code.value);
+  code.classList.toggle("bad", code.value !== "" && !valid(code.value));
+});
+code.addEventListener("keydown", (event) => {
+  if (event.key === "Enter") { event.preventDefault(); keep(); }
+  if (event.key === "Escape") code.blur();
+});
+document.addEventListener("keydown", (event) => {
+  if (document.activeElement === code) return;
+  if ($("big").style.display === "flex") { $("big").style.display = "none"; return; }
+  const actions = {
+    Enter: keep, u: () => save("unreadable", ""), n: () => save("no_card", ""),
+    e: () => code.focus(), r: () => { flipped = !flipped; render(); },
+    ArrowLeft: () => move(-1), ArrowRight: () => move(1),
+  };
+  const action = actions[event.key.length === 1 ? event.key.toLowerCase() : event.key];
+  if (action) { event.preventDefault(); action(); }
+});
+$("big").onclick = () => { $("big").style.display = "none"; };
+$("keep").onclick = keep;
+$("unreadable").onclick = () => save("unreadable", "");
+$("nocard").onclick = () => save("no_card", "");
+$("flip").onclick = () => { flipped = !flipped; render(); };
+$("prev").onclick = () => move(-1);
+$("next").onclick = () => move(1);
+
+fetch("/api/sightings").then((r) => r.json()).then((data) => {
+  rows = data;
+  const first = rows.findIndex((r) => r.checked !== "true");
+  index = first === -1 ? 0 : first;
+  render();
+});
+</script>
+</body>
+</html>
