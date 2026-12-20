@@ -51,6 +51,25 @@ data of the code reader, not training data. Each folder has:
   with a code that a person cannot read) or `no_card` (a box without a code card). Only a `code` row
   has a code. `checked=true` shows that a person checked the row.
 
+### Channel video list
+
+The video list is the work queue for the full code run. Make or update it:
+
+`uv run python -m moecodes.channel`
+
+The command lists all videos of the channel and writes `data/channel/videos.csv`. Each row has
+`relevant` and a `reason`. A relevant video is an English Pokemon opening that can have code cards.
+
+- An `exclude` term or a year from 1996 to 2010 in the title gives `excluded:<term>`. Examples are
+  Japanese sets, vintage sets and toys.
+- Else an `include` term gives `included:<term>`. Examples are Pokemon words and English set names.
+- Else the reason is `no_match`.
+
+The terms are in `src/moecodes/configs/channel.yaml`. Add a new set there. The filter keeps an
+unclear Pokemon title, because the detector finds no cards in a video without code cards. To
+correct a row, change `relevant` and set `checked=true`. The next run keeps the checked rows and
+adds the new videos.
+
 ## Check the labels
 
 The project uses two tools to check the labels, one for each kind of label:

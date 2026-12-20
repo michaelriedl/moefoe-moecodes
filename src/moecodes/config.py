@@ -34,6 +34,24 @@ class DataConfig(BaseModel):
     frame_stride: PositiveInt
 
 
+class ChannelConfig(BaseModel):
+    """Configuration for the video list of a channel.
+
+    Attributes:
+        channel_url: YouTube URL of the channel.
+        output: CSV file for the video list.
+        include: Title terms that make a video relevant.
+        exclude: Title terms that make a video not relevant. They win over `include`.
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    channel_url: HttpUrl
+    output: Path
+    include: list[str]
+    exclude: list[str]
+
+
 class TrainConfig(BaseModel):
     """Configuration for the detector training.
 
