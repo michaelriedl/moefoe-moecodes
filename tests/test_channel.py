@@ -14,6 +14,7 @@ from moecodes.channel import classify, merge
             "Opening a Pokemon Quick Starter Gift Set Box (1998)",
             (False, "excluded:1998"),
         ),
+        ("Opening 2000 Pokemon Cards", (True, "included:pokemon")),
         ("Opening 35 Dragons Exalted Boosters", (True, "included:dragons exalted")),
         ("Opening 60 Lego Minifigure Mystery Blind Bags!", (False, "no_match")),
     ],

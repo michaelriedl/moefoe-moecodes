@@ -60,8 +60,8 @@ The video list is the work queue for the full code run. Make or update it:
 The command lists all videos of the channel and writes `data/channel/videos.csv`. Each row has
 `relevant` and a `reason`. A relevant video is an English Pokemon opening that can have code cards.
 
-- An `exclude` term or a year from 1996 to 2010 in the title gives `excluded:<term>`. Examples are
-  Japanese sets, vintage sets and toys.
+- An `exclude` term or a year from 1996 to 2009 in parentheses gives `excluded:<term>`. Examples
+  are Japanese sets, vintage sets and toys.
 - Else an `include` term gives `included:<term>`. Examples are Pokemon words and English set names.
 - Else the reason is `no_match`.
 

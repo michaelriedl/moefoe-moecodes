@@ -10,13 +10,14 @@ from yt_dlp import YoutubeDL
 from moecodes.config import ChannelConfig
 
 FIELDS = ["video_id", "url", "title", "duration", "relevant", "reason", "checked"]
-VINTAGE_YEAR = re.compile(r"\b(199[6-9]|200\d|2010)\b")
+VINTAGE_YEAR = re.compile(r"\((199[6-9]|200\d)\)")
 
 
 def classify(title: str, include: list[str], exclude: list[str]) -> tuple[bool, str]:
     """Decide if a video title is relevant.
 
-    An exclude term or a year from 1996 to 2010 wins over an include term.
+    An exclude term or a year from 1996 to 2009 in parentheses wins over an
+    include term.
 
     Returns:
         The decision and its reason, for example `included:<term>`.
@@ -27,7 +28,7 @@ def classify(title: str, include: list[str], exclude: list[str]) -> tuple[bool, 
             return False, f"excluded:{term}"
     year = VINTAGE_YEAR.search(lower)
     if year:
-        return False, f"excluded:{year.group()}"
+        return False, f"excluded:{year.group(1)}"
     for term in include:
         if term in lower:
             return True, f"included:{term}"
@@ -52,7 +53,7 @@ def merge(
         The rows in the order of `videos`, then the checked rows of videos that
         are not listed now.
     """
-    checked = {row["video_id"]: row for row in old if row["checked"] == "true"}
+    checked = {row["video_id"]: row for row in old if row["checked"].lower() == "true"}
     rows = []
     for video in videos:
         if video["video_id"] in checked:
@@ -78,7 +79,7 @@ def list_videos(channel_url: str) -> list[dict[str, str]]:
         {
             "video_id": entry["id"],
             "url": f"https://youtu.be/{entry['id']}",
-            "title": entry["title"],
+            "title": entry.get("title") or "",
             "duration": ""
             if entry.get("duration") is None
             else str(int(entry["duration"])),

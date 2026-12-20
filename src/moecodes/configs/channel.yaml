@@ -144,10 +144,7 @@ exclude:
   - s&m+1
   - gx battle boost
   # Sets before the code cards.
-  - base set
   - jungle
-  - fossil
-  - team rocket
   - gym heroes
   - gym challenge
   - neo genesis
