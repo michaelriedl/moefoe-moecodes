@@ -1,35 +1,141 @@
 # moefoe-moecodes
 
-Object detection deep learning model for detecting Pokemon TCG code cards.
+Find and read the code cards in Pokemon TCG card opening videos on YouTube.
+
+A code card has a code with 13 letters and digits, for example `J7N-HGWV-DG9-TXJ`. The program runs on
+a Jetson Nano 2GB developer kit. It takes a YouTube URL and gives one code for each sighting. A
+sighting is one code card that stays in view in the video.
+
+The program has two stages:
+
+1. **Detector:** a trained SSDLite MobileNetV3 model finds the code cards in the video frames.
+2. **Code reader:** the PP-OCRv5 mobile text detector and recognizer of PaddleOCR read the text in
+   each card box. These models need no more training. A vote over all reads of a sighting gives the
+   code.
+
+## Set up
+
+1. Install the environment. Use the `cu132` extra on a computer with an NVIDIA GPU, or else the `cpu`
+   extra:
+   `uv sync --extra cu132`
+2. Get a Kaggle API token. The training downloads the private detector dataset with `kagglehub`.
+3. Get access to a CVAT server for the box labels. See [Check the labels](#check-the-labels).
 
 ## Data
 
-The labeled frames are in the Kaggle dataset
-[`michaelriedl/pokemon-code-cards-video-frames`](https://www.kaggle.com/datasets/michaelriedl/pokemon-code-cards-video-frames).
-Each video in the dataset has every extracted frame (`frame_stride` in `data.yaml`), and each frame has
-a checked YOLO label file.
+The repository does not keep data. The `data/` and `outputs/` folders are local, and git ignores
+them.
 
-Do these steps to add a video:
+### Detector dataset
+
+The labeled frames are in the private Kaggle dataset
+[`michaelriedl/pokemon-code-cards-video-frames`](https://www.kaggle.com/datasets/michaelriedl/pokemon-code-cards-video-frames).
+The YouTube URLs of the videos are in `videos` in `src/moecodes/configs/data.yaml`.
+
+- Each video has every 5th frame (`frame_stride`) at a height of 360 pixels (`max_height`).
+- Each frame has a checked label file in the YOLO format. Class 0 is the code card. A frame without a
+  code card has an empty label file.
+- The layout is `frames/<video_id>/images/<video_id>_<frame>.jpg` and
+  `frames/<video_id>/labels/<video_id>_<frame>.txt`.
+- Each new video goes into a new dataset version. `kaggle_dataset` in
+  `src/moecodes/configs/train.yaml` sets the version for the training.
+
+### Code reader test data
+
+The checked codes are in `data/codes/<video_id>/`. Only the local computer has them. They are the test
+data of the code reader, not training data. Each folder has:
+
+- `frames/` and `detections.csv`: the output of the detector on the 720p video. Each row of
+  `detections.csv` is one card box, with its sighting and its frame.
+- `proposed_codes.csv`: one row for each sighting. The `kind` column is `code`, `unreadable` (a card
+  with a code that a person cannot read) or `no_card` (a box without a code card). Only a `code` row
+  has a code. `checked=true` shows that a person checked the row.
+
+## Check the labels
+
+The project uses two tools to check the labels, one for each kind of label:
+
+| Labels | Tool | Why |
+|---|---|---|
+| Boxes of the detector | CVAT | It shows each frame with its boxes, and it has tools to draw and correct boxes. |
+| Codes of the sightings | `scripts/review_codes.py` | It shows all crops of a sighting next to the proposed code, so you check one sighting with one key. |
+
+### Boxes in CVAT
+
+The detector makes pre-labels for each new video. Check and correct them in CVAT:
+
+1. Import `data/cvat/<id>.zip` into the CVAT project in the "Ultralytics YOLO Detection 1.0" format.
+   The task must have all extracted frames of the video.
+2. Check each frame. Correct, add or delete the boxes.
+3. Save the job.
+4. Export the task in the "Ultralytics YOLO Detection 1.0" format, without images.
+
+### Codes in the review app
+
+The review app is a local web app. Start it for one video folder:
+
+`uv run python scripts/review_codes.py data/codes/<id>`
+
+Open the URL that the script prints. The app shows the card crops of each sighting next to the
+proposed code. It starts at the first sighting that is not checked. Use these keys:
+
+| Key | Action |
+|---|---|
+| Enter | Keep the code in the field. An empty field marks a `code` row as `unreadable`. |
+| E | Edit the code. The field adds the dashes. Escape leaves the field. |
+| U | Mark the sighting `unreadable`. |
+| N | Mark the sighting `no_card`. |
+| R | Turn the crops by 180 degrees. |
+| Left and right arrows | Go to the previous or the next sighting. |
+
+Click a crop to show it large. The app writes each answer to `proposed_codes.csv` at once and sets
+`checked=true`, so you can stop and continue later. The app refuses a code without the 3-4-3-3
+format.
+
+## Add a video to the detector dataset
 
 1. Add the YouTube URL to `videos` in `src/moecodes/configs/data.yaml`.
 2. Download the videos and extract the frames:
    `uv run python -m moecodes.data`
 3. Make pre-labels for all frames of the new video:
    `uv run python -m moecodes.prelabel weights=<model.pt> video_id=<id>`
-4. Import `data/cvat/<id>.zip` into the CVAT project in the "Ultralytics YOLO Detection 1.0" format.
-5. Check and correct the boxes of all frames in CVAT.
-6. Export the CVAT task in the "Ultralytics YOLO Detection 1.0" format, without images.
-7. Put the frames and the labels in the dataset folder:
+4. Check the boxes in CVAT. See [Boxes in CVAT](#boxes-in-cvat).
+5. Put the frames and the labels in the dataset folder:
    `uv run python scripts/add_cvat_video.py <export.zip> data/frames/<id> data/kaggle-dataset/frames`
-8. Upload a new dataset version:
+6. Upload a new dataset version:
    `uvx --with six kaggle datasets version -p data/kaggle-dataset -r zip -m <msg>`
-9. Set the new version in `kaggle_dataset` in `src/moecodes/configs/train.yaml`, and train:
-   `uv run python -m moecodes.train`
+
+## Train the detector
+
+1. Set the dataset version in `kaggle_dataset` in `src/moecodes/configs/train.yaml`.
+2. Train: `uv run python -m moecodes.train`
+
+The training downloads the dataset. The last 20% of the frames of each video (`val_fraction`) are the
+validation frames. The model starts from the COCO weights of SSDLite MobileNetV3 with a new class
+head. The training logs the loss and the mAP after each epoch, and it writes the weights to
+`outputs/<date>/<time>/model.pt`.
+
+- On average, frames with a code card are 25% of each batch (`positive_fraction`).
+- The augmentation flips frames horizontally (`flip_probability`) and turns them by 180 degrees
+  (`rotate_probability`).
+- Each frame adds at least 30 negative boxes to the loss (`min_negatives`). Without this, the SSD loss
+  does not learn from frames without a code card.
+
+To change a value, give it on the command line, for example `uv run python -m moecodes.train epochs=50`.
+The Pydantic models in `src/moecodes/config.py` check each value.
+
+To test the detector on a video as the Nano runs it, export it and compare its sightings with the
+labels:
+
+1. Export the detector: `uv run python -m moecodes.export weights=<model.pt>`
+2. Run the detector stage from the repository root:
+   `uv run --extra cpu python scripts/detect_onnx.py <video> <out_dir> <export_dir>`
+3. Compare the sightings with the labels. Use the `val_fraction` of the training run:
+   `uv run python scripts/evaluate_sightings.py <out_dir>/<id>/detections.csv data/kaggle-dataset/frames data/videos <val_fraction>`
 
 ## Code reader
 
-The code reader uses the PP-OCRv5 mobile text detector and recognizer of PaddleOCR without more
-training. Do these steps to get the checked codes of a video:
+Do these steps to get the checked codes of a video:
 
 1. Download the 720p video:
    `uv run yt-dlp -f "bv*[height<=720][vcodec^=avc1]" -S res,fps --no-playlist -o "data/videos720/%(id)s.%(ext)s" <url>`
@@ -40,10 +146,7 @@ training. Do these steps to get the checked codes of a video:
 4. Read the codes from the repository root:
    `uv run --extra cpu python scripts/read_onnx.py data/codes/<id> <export_dir>`
 5. Propose the codes: `uv run python scripts/propose_codes.py data/codes/<id>`
-6. Check the proposed codes in the web app:
-   `uv run python scripts/review_codes.py data/codes/<id>`. Open the URL that the script prints.
-   For each sighting, keep or correct the code (Enter), or mark it `unreadable` (U) or `no_card` (N).
-   The app writes each answer to `data/codes/<id>/proposed_codes.csv` at once.
+6. Check the codes in the review app. See [Codes in the review app](#codes-in-the-review-app).
 
 To test a change of the code reader, read the codes again in a copy of the folder. The read stage
 changes `detections.csv`, so do not run it on the checked folder:
@@ -54,9 +157,24 @@ changes `detections.csv`, so do not run it on the checked folder:
 3. Compare the codes with the checked codes:
    `uv run python scripts/evaluate_codes.py <run_dir>/<id> data/codes/<id>`
 
+The script prints the share of exact codes and the number of false codes. A false code is a code on
+an `unreadable` or `no_card` sighting.
+
 ## Deployment
 
 The detector and the code reader run on the Jetson Nano 2GB developer kit. The program takes a
 YouTube URL. It writes the frames with a code card, a CSV file with the boxes and their reads, and a
-CSV file with one code for each sighting. See [`device/README.md`](device/README.md) for the export, the setup
-of the Nano and the run.
+CSV file with one code for each sighting. See [`device/README.md`](device/README.md) for the export,
+the setup of the Nano and the run.
+
+## Development
+
+```bash
+uv run ruff check    # Lint the code.
+uv run ruff format   # Format the code.
+uv run ty check      # Check the types.
+uv run pytest        # Run the tests.
+```
+
+CI runs these checks with the `cpu` extra. It also runs the tests in `device/tests` with Python 3.6,
+because the code in `device/` runs on the Nano.

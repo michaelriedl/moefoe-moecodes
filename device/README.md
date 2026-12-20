@@ -29,18 +29,20 @@ of `config.json`.
    scp outputs/export/{det.onnx,rec.onnx,rec_keys.txt} <nano>:~/moecodes
    ```
 
-2. Install NumPy and PyCUDA on the Nano. pip 9 from Ubuntu 18.04 cannot use the NumPy wheel
+2. Install NumPy and PyCUDA into `~/moecodes/lib`. This keeps them apart from the system NumPy
+   1.13 of JetPack. pip 9 from Ubuntu 18.04 cannot use the NumPy wheel
    for the Nano and builds NumPy from source, so upgrade pip first. pip 21.3.1 is the last
    version for Python 3.6. NumPy 1.19.5 stops with "Illegal instruction" on the Nano, so use
    1.19.4. PyCUDA 2020.1 is the last version that builds for Python 3.6 on the Nano, and it needs
-   the CUDA compiler in the `PATH`.
+   the CUDA compiler in the `PATH`. The PyCUDA build needs the NumPy in `lib`.
 
    ```bash
    sudo apt install python3-pip python3-dev
    python3 -m pip install --user --upgrade pip==21.3.1
-   python3 -m pip install --user numpy==1.19.4
+   cd ~/moecodes
+   python3 -m pip install --target lib numpy==1.19.4
    export PATH=/usr/local/cuda/bin:$PATH
-   python3 -m pip install --user pycuda==2020.1
+   PYTHONPATH=lib python3 -m pip install --target lib pycuda==2020.1
    ```
 
 3. Download the yt-dlp binary for the Nano:
@@ -70,10 +72,11 @@ of `config.json`.
 
 ## Run the pipeline
 
-Run the commands in `~/moecodes`. The paths in `config.json` are relative to this folder.
+Run the commands in `~/moecodes`. The paths in `config.json` are relative to this folder. Set
+`PYTHONPATH=lib` in each command, so that Python finds NumPy and PyCUDA in `lib`.
 
 ```bash
-python3 -m moecodes_device https://youtu.be/<id> --out-dir output
+PYTHONPATH=lib python3 -m moecodes_device https://youtu.be/<id> --out-dir output
 ```
 
 The program runs two stages, each in its own process. The detector stage writes
@@ -91,8 +94,8 @@ the number of code reads. The `code` is empty when the sighting has no code read
 To run only one stage, use these commands:
 
 ```bash
-python3 -m moecodes_device.detect videos/<id>.mp4 --out-dir output
-python3 -m moecodes_device.read output/<id>
+PYTHONPATH=lib python3 -m moecodes_device.detect videos/<id>.mp4 --out-dir output
+PYTHONPATH=lib python3 -m moecodes_device.read output/<id>
 ```
 
 If yt-dlp does not work on the Nano, download the video on another computer with the same format
