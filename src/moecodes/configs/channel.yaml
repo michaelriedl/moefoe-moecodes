@@ -1,0 +1,157 @@
+channel_url: https://www.youtube.com/@maxmoefoePokemon
+output: data/channel/videos.csv
+# Terms that make a title relevant: Pokemon words and the English sets that can have code cards.
+include:
+  - pokemon
+  - pokémon
+  - pikachu
+  - elite trainer box
+  - etb
+  # Products, Pokemon names and series that are often in titles without "Pokemon".
+  - premium collection
+  - collection box
+  - special box
+  - ex box
+  - gx
+  - super tin
+  - mini tin
+  - mega mystery power box
+  - pack vs pack
+  - repackaged
+  - walmart packs
+  - french
+  - team plasma
+  - flash fire
+  - alola
+  - kanto
+  - johto
+  - arceus
+  - charizard
+  - eevee
+  - garchomp
+  - ho-oh
+  - lugia
+  - mimikyu
+  - xerneas
+  - zeraora
+  # HeartGold & SoulSilver series.
+  - heartgold
+  - unleashed
+  - undaunted
+  - triumphant
+  - call of legends
+  # Black & White series.
+  - black & white
+  - emerging powers
+  - noble victories
+  - next destinies
+  - dark explorers
+  - dragons exalted
+  - dragon vault
+  - boundaries crossed
+  - plasma storm
+  - plasma freeze
+  - plasma blast
+  - legendary treasures
+  # XY series.
+  - flashfire
+  - furious fists
+  - phantom forces
+  - primal clash
+  - double crisis
+  - roaring skies
+  - ancient origins
+  - breakthrough
+  - breakpoint
+  - generations
+  - fates collide
+  - steam siege
+  - evolutions
+  # Sun & Moon series.
+  - sun & moon
+  - guardians rising
+  - burning shadows
+  - shining legends
+  - crimson invasion
+  - ultra prism
+  - forbidden light
+  - celestial storm
+  - dragon majesty
+  - lost thunder
+  - team up
+  - unbroken bonds
+  - unified minds
+  - hidden fates
+  - cosmic eclipse
+  # Sword & Shield series.
+  - sword & shield
+  - rebel clash
+  - darkness ablaze
+  - champion's path
+  - vivid voltage
+  - shining fates
+  - battle styles
+  - chilling reign
+  - evolving skies
+  - celebrations
+  - fusion strike
+  - brilliant stars
+  - astral radiance
+  - lost origin
+  - silver tempest
+  - crown zenith
+  # Scarlet & Violet series.
+  - scarlet & violet
+  - paldea evolved
+  - obsidian flames
+  - paradox rift
+  - paldean fates
+  - temporal forces
+  - twilight masquerade
+  - shrouded fable
+  - stellar crown
+  - surging sparks
+  - prismatic evolutions
+  - journey together
+  - destined rivals
+  - black bolt
+  - white flare
+  # Mega Evolution series.
+  - mega evolution
+  - phantasmal flames
+# Terms that make a title not relevant. They win over the include terms.
+exclude:
+  - japanese
+  - japan
+  - korean
+  - chinese
+  - gacha
+  - toys
+  - toy review
+  - bootleg
+  - mystery mini
+  # Japanese-only sets.
+  - dream league
+  - sky legend
+  - single strike master
+  - vmax climax
+  - vstar universe
+  - shiny treasure
+  - pocket monsters
+  - alolan moonlight
+  - island awaits
+  - islands awaiting
+  - s&m+1
+  - gx battle boost
+  # Sets before the code cards.
+  - jungle
+  - gym heroes
+  - gym challenge
+  - neo genesis
+  - neo discovery
+  - neo revelation
+  - neo destiny
+  - legendary collection
+  - expedition
+  - aquapolis
+  - skyridge

@@ -25,6 +25,7 @@ uv run ty check                   # Check the types.
 uv run pytest                     # Run the tests.
 uv run python -m moecodes.data    # Run the data pipeline.
 uv run python -m moecodes.train   # Train the detector.
+uv run python -m moecodes.channel # List the channel videos and mark the relevant ones.
 uv run python -m moecodes.prelabel weights=<model.pt> video_id=<id>   # Export CVAT pre-labels.
 uv run python scripts/add_cvat_video.py <export.zip> data/frames/<id> data/kaggle-dataset/frames
                                   # Add a checked CVAT task to the dataset folder.
