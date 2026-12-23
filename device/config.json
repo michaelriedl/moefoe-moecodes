@@ -1,7 +1,7 @@
 {
   "max_height": 720,
   "score_threshold": 0.5,
-  "max_gap_seconds": 0.1,
+  "max_gap_seconds": 1.0,
   "jpeg_quality": 95,
   "capture_pipeline": "filesrc location={path} ! qtdemux ! h264parse ! nvv4l2decoder ! nvvidconv ! video/x-raw,format=BGRx ! videoconvert ! video/x-raw,format=BGR ! appsink sync=false",
   "ytdlp": "./yt-dlp_linux_aarch64",
