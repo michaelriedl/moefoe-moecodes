@@ -40,9 +40,12 @@ def evaluate(
 
     Returns:
         The share of exact codes and of correct characters over the `code`
-        sightings, the number of `unreadable` and `no_card` sightings, and the
-        number of these sightings with an output code. For each of the four
-        groups, the mean confidence. A mean over no sightings is 0.
+        sightings, the number of `unreadable`, `no_card` and `partial` sightings,
+        the number of `partial` sightings with an output code that agrees with
+        the visible characters, and the number of false codes. A false code is
+        an output code on an `unreadable` or `no_card` sighting, or one that
+        disagrees with a `partial` code. For each group, the mean confidence.
+        A mean over no sightings is 0.
     """
 
     def frames(rows: list[dict[str, str]]) -> dict[str, set[str]]:
@@ -70,13 +73,26 @@ def evaluate(
     confidences: dict[str, list[float]] = {
         "correct": [],
         "wrong": [],
+        "partial": [],
         "unreadable": [],
         "no_card": [],
     }
     false_codes = 0
+    partial_matches = 0
     for checked in checked_codes:
         found = match(checked["sighting"])
         confidence = float(found["confidence"]) if found else 0.0
+        if checked["kind"] == "partial":
+            confidences["partial"].append(confidence)
+            if found and found["code"]:
+                # A read code that agrees with all visible characters is a match.
+                agrees = all(
+                    a in ("?", b)
+                    for a, b in zip(checked["code"], found["code"], strict=True)
+                )
+                partial_matches += agrees
+                false_codes += not agrees
+            continue
         if checked["kind"] != "code":
             confidences[checked["kind"]].append(confidence)
             false_codes += bool(found and found["code"])
@@ -93,6 +109,8 @@ def evaluate(
         "char_share": sum(chars) / (CODE_LENGTH * len(chars)) if chars else 0.0,
         "unreadable": len(confidences["unreadable"]),
         "no_card": len(confidences["no_card"]),
+        "partial": len(confidences["partial"]),
+        "partial_matches": partial_matches,
         "false_codes": false_codes,
         **{f"{name}_confidence": _mean(values) for name, values in confidences.items()},
     }

@@ -12,7 +12,7 @@
   .muted { color: #aaa; }
   .kind { padding: 2px 8px; border-radius: 4px; background: #444; }
   .kind.code { background: #2e6b3a; } .kind.unreadable { background: #7a5a1e; }
-  .kind.no_card { background: #7a2e2e; }
+  .kind.no_card { background: #7a2e2e; } .kind.partial { background: #2e4f7a; }
   .checked { color: #7fd17f; }
   input { font: 22px monospace; width: 13em; padding: 4px 8px; text-transform: uppercase;
           background: #111; color: #fff; border: 2px solid #555; }
@@ -52,7 +52,7 @@ const $ = (id) => document.getElementById(id);
 const code = $("code");
 
 function format(text) {
-  const chars = text.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 13);
+  const chars = text.toUpperCase().replace(/[^A-Z0-9?]/g, "").slice(0, 13);
   const parts = [];
   let start = 0;
   for (const size of GROUPS) {
@@ -63,6 +63,8 @@ function format(text) {
 }
 
 function valid(text) { return /^[A-Z0-9]{3}-[A-Z0-9]{4}-[A-Z0-9]{3}-[A-Z0-9]{3}$/.test(text); }
+// A partial code has a `?` for each hidden character.
+function partial(text) { return /^[A-Z0-9?]{3}-[A-Z0-9?]{4}-[A-Z0-9?]{3}-[A-Z0-9?]{3}$/.test(text) && text.includes("?"); }
 
 function render() {
   const row = rows[index];
@@ -113,11 +115,12 @@ function keep() {
   code.blur();
   const text = format(code.value);
   if (text) {
-    if (!valid(text)) { code.classList.add("bad"); $("error").textContent = "The code needs 13 characters."; return; }
+    if (partial(text)) { save("partial", text); return; }
+    if (!valid(text)) { code.classList.add("bad"); $("error").textContent = "The code needs 13 characters. Type ? for a hidden character."; return; }
     save("code", text);
   } else {
     // An empty field keeps the kind of the row, for example `unreadable`.
-    save(rows[index].kind === "code" ? "unreadable" : rows[index].kind, "");
+    save(["code", "partial"].includes(rows[index].kind) ? "unreadable" : rows[index].kind, "");
   }
 }
 
@@ -128,7 +131,7 @@ function move(step) {
 
 code.addEventListener("input", () => {
   code.value = format(code.value);
-  code.classList.toggle("bad", code.value !== "" && !valid(code.value));
+  code.classList.toggle("bad", code.value !== "" && !valid(code.value) && !partial(code.value));
 });
 code.addEventListener("keydown", (event) => {
   if (event.key === "Enter") { event.preventDefault(); keep(); }
