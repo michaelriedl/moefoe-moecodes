@@ -47,9 +47,10 @@ data of the code reader, not training data. Each folder has:
 
 - `frames/` and `detections.csv`: the output of the detector on the 720p video. Each row of
   `detections.csv` is one card box, with its sighting and its frame.
-- `proposed_codes.csv`: one row for each sighting. The `kind` column is `code`, `unreadable` (a card
-  with a code that a person cannot read) or `no_card` (a box without a code card). Only a `code` row
-  has a code. `checked=true` shows that a person checked the row.
+- `proposed_codes.csv`: one row for each sighting. The `kind` column is `code`, `partial` (a code
+  with hidden characters, for example `J7N-HGWV-DG9-TX?`), `unreadable` (a card with a code that a
+  person cannot read) or `no_card` (a box without a code card). Only a `code` or `partial` row has a
+  code. `checked=true` shows that a person checked the row.
 
 ### Channel video list
 
@@ -101,7 +102,7 @@ proposed code. It starts at the first sighting that is not checked. Use these ke
 | Key | Action |
 |---|---|
 | Enter | Keep the code in the field. An empty field marks a `code` row as `unreadable`. |
-| E | Edit the code. The field adds the dashes. Escape leaves the field. |
+| E | Edit the code. The field adds the dashes. Type `?` for each hidden character to mark the sighting `partial`. Escape leaves the field. |
 | U | Mark the sighting `unreadable`. |
 | N | Mark the sighting `no_card`. |
 | R | Turn the crops by 180 degrees. |
@@ -177,7 +178,8 @@ changes `detections.csv`, so do not run it on the checked folder:
    `uv run python scripts/evaluate_codes.py <run_dir>/<id> data/codes/<id>`
 
 The script prints the share of exact codes and the number of false codes. A false code is a code on
-an `unreadable` or `no_card` sighting.
+an `unreadable` or `no_card` sighting, or a code that disagrees with the visible characters of a
+`partial` sighting.
 
 ## Deployment
 
