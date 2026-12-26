@@ -1,4 +1,4 @@
-kaggle_dataset: michaelriedl/pokemon-code-cards-video-frames/versions/3
+kaggle_dataset: michaelriedl/pokemon-code-cards-video-frames/versions/4
 val_fraction: 0.2
 positive_fraction: 0.25
 flip_probability: 0.5
