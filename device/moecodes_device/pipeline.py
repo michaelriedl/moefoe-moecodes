@@ -29,6 +29,11 @@ CSV_COLUMNS = [
 Detector = Callable[[np.ndarray], Tuple[np.ndarray, np.ndarray]]
 
 
+def frame_name(video_id: str, frame: int) -> str:
+    """Give the file name of a saved frame, for example `abc_000042.jpg`."""
+    return f"{video_id}_{frame:06d}.jpg"
+
+
 def open_capture(path: Path, pipeline: str) -> cv2.VideoCapture:
     """Open a video file for decoding.
 
@@ -104,7 +109,7 @@ def run(
         boxes, scores = detect(frame)
         if len(boxes):
             frames.append(frame_index)
-            name = f"{video_id}_{frame_index:06d}.jpg"
+            name = frame_name(video_id, frame_index)
             if not cv2.imwrite(str(frames_dir / name), frame, jpeg_options):
                 raise OSError(f"OpenCV cannot save the frame {frames_dir / name}.")
             for box, score in zip(boxes, scores):

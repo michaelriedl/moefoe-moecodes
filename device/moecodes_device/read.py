@@ -17,6 +17,7 @@ from typing import Callable, Dict, List, Optional, Sequence, Tuple
 import cv2
 import numpy as np
 
+from moecodes_device.pipeline import frame_name
 from moecodes_device.qr import make_read_qr
 from moecodes_device.reader import (
     align_partial,
@@ -119,7 +120,7 @@ def read_video(
     reads: Dict[Tuple[str, int], List[Read]] = {}
     qr_reads: Dict[Tuple[str, int], List[Read]] = {}
     for row in rows:
-        name = f"{row['video_id']}_{int(row['frame']):06d}.jpg"
+        name = frame_name(row["video_id"], int(row["frame"]))
         frame = cv2.imread(str(video_dir / "frames" / name))
         if frame is None:
             raise OSError(f"OpenCV cannot read the frame {name}.")

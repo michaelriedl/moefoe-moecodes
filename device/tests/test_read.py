@@ -4,9 +4,9 @@ import cv2
 import numpy as np
 import pytest
 
+from moecodes_device.pipeline import CSV_COLUMNS
 from moecodes_device.read import read_video
 
-COLUMNS = ["video_id", "sighting", "frame", "time_s", "x1", "y1", "x2", "y2", "score"]
 # Box x1 of each row selects the fake reads.
 READS = {
     1.0: [("J7NHGWVDG9TXJ", 0.9), ("POKEMONCOMRED", 0.95)],
@@ -28,7 +28,7 @@ def write_video_dir(path, rows):
     (path / "frames").mkdir(parents=True)
     with open(str(path / "detections.csv"), "w", newline="") as file:
         writer = csv.writer(file)
-        writer.writerow(COLUMNS)
+        writer.writerow(CSV_COLUMNS)
         for sighting, frame, x1 in rows:
             writer.writerow(["vid", sighting, frame, "0.0", x1, 1, 30, 40, "0.9"])
             name = f"vid_{frame:06d}.jpg"

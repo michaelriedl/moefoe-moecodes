@@ -13,6 +13,10 @@ import csv
 import sys
 from pathlib import Path
 
+from moecodes_device.reader import HIDDEN
+
+from moecodes.codes import CODES_FILE
+
 FIELDS = ["video_id", "sighting", "kind", "code", "proposal", "proposal_score"]
 
 
@@ -20,7 +24,7 @@ def kind(code: str) -> str:
     """Give the kind of a read code: `code`, `partial` or `unreadable`."""
     if not code:
         return "unreadable"
-    return "partial" if "?" in code else "code"
+    return "partial" if HIDDEN in code else "code"
 
 
 def propose(codes: list[dict[str, str]]) -> list[dict[str, str]]:
@@ -44,7 +48,7 @@ def main(video_dir: Path) -> None:
     Raises:
         FileExistsError: If `proposed_codes.csv` exists. It can have checked codes.
     """
-    path = video_dir / "proposed_codes.csv"
+    path = video_dir / CODES_FILE
     if path.exists():
         raise FileExistsError(f"{path} exists. Remove it to propose again.")
     with open(video_dir / "codes.csv", newline="") as f:

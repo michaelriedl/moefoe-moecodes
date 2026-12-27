@@ -11,6 +11,8 @@ from typing import Dict, List, Optional, Sequence, Tuple
 import cv2
 import numpy as np
 
+from moecodes_device.detector import PIXEL_MAX
+
 # Characters of a code in each dash-separated group, for example `J7N-HGWV-DG9-TXJ`.
 CODE_GROUPS = (3, 4, 3, 3)
 CODE_LENGTH = 13
@@ -19,8 +21,6 @@ CODE_ALPHABET = frozenset("24679BCDGHJKLMNPQRTVWXYZ")
 # Mark of a hidden character in a partial code, for example `J7N-HGWV-DG9-TX?`.
 HIDDEN = "?"
 
-# Maximum value of a `uint8` pixel.
-PIXEL_MAX = 255.0
 # Normalization of the detector input, in the BGR channel order as PaddleOCR does it.
 DET_MEAN = np.array([0.485, 0.456, 0.406], np.float32)
 DET_STD = np.array([0.229, 0.224, 0.225], np.float32)

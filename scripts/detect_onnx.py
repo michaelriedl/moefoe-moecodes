@@ -12,12 +12,13 @@ import logging
 import sys
 from pathlib import Path
 
+import cv2
 import numpy as np
-import onnxruntime as ort
-from moecodes_device.detector import postprocess, preprocess
+from moecodes_device.detector import make_detect
 from moecodes_device.pipeline import run
 
-DEVICE_CONFIG = Path("device/config.json")
+from moecodes.codes import CODES_FILE
+from moecodes.onnx_engine import DEVICE_CONFIG, onnx_engine
 
 
 def main(video: Path, out_dir: Path, export_dir: Path) -> None:
@@ -32,30 +33,19 @@ def main(video: Path, out_dir: Path, export_dir: Path) -> None:
         FileExistsError: If the video folder has `proposed_codes.csv`. The run
             deletes the video folder, and that file can have checked codes.
     """
-    proposed = out_dir / video.stem / "proposed_codes.csv"
+    proposed = out_dir / video.stem / CODES_FILE
     if proposed.exists():
         raise FileExistsError(
             f"{proposed} can have checked codes. Use another out_dir."
         )
     config = json.loads(DEVICE_CONFIG.read_text())
-    anchors = np.load(export_dir / "anchors.npy")
-    info = json.loads((export_dir / "model.json").read_text())
-    session = ort.InferenceSession(
-        str(export_dir / "model.onnx"), providers=["CPUExecutionProvider"]
+    # The export gives the outputs in the order `cls_logits`, `bbox_regression`.
+    detect = make_detect(
+        onnx_engine(export_dir / "model.onnx"),
+        np.load(export_dir / "anchors.npy"),
+        json.loads((export_dir / "model.json").read_text()),
+        config["score_threshold"],
     )
-
-    def detect(frame):
-        cls_logits, bbox_regression = session.run(
-            ["cls_logits", "bbox_regression"], {"image": preprocess(frame, info)}
-        )
-        return postprocess(
-            np.asarray(cls_logits)[0],
-            np.asarray(bbox_regression)[0],
-            anchors,
-            info,
-            config["score_threshold"],
-            frame.shape[:2],
-        )
 
     csv_path = run(
         video,
@@ -70,4 +60,5 @@ def main(video: Path, out_dir: Path, export_dir: Path) -> None:
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
+    cv2.setNumThreads(1)
     main(Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3]))

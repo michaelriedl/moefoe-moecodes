@@ -17,11 +17,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import cv2
+from moecodes_device.pipeline import frame_name
 from moecodes_device.reader import card_crop
 
-from moecodes.codes import check_row
+from moecodes.codes import CODES_FILE, check_row
 
-CODES_FILE = "proposed_codes.csv"
 # Fixed JPEG quality of the crops that the page shows.
 JPEG_QUALITY = 90
 PAGE = (Path(__file__).parent / "review_codes.html").read_text()
@@ -88,7 +88,7 @@ def make_handler(video_dir: Path) -> type[BaseHTTPRequestHandler]:
                 self.send_json(200, rows)
             elif self.path.startswith("/crop/") and self.path.endswith(".jpg"):
                 box = boxes[int(self.path[len("/crop/") : -len(".jpg")])]
-                name = f"{box['video_id']}_{int(box['frame']):06d}.jpg"
+                name = frame_name(box["video_id"], int(box["frame"]))
                 frame = cv2.imread(str(video_dir / "frames" / name))
                 if frame is None:
                     self.send(404, b"", "text/plain")
