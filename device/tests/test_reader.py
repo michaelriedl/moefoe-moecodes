@@ -62,6 +62,11 @@ def test_normalize_code_keeps_13_ascii_letters_and_digits():
     assert normalize_code("J7N-HGWV-DG9-TXJ中") == "J7NHGWVDG9TXJ"
 
 
+def test_normalize_code_refuses_characters_that_codes_do_not_use():
+    assert normalize_code("FOR-BIDD-ENL-IGH") is None
+    assert normalize_code("LJ0-2VMP-K46-969") is None
+
+
 def test_vote_takes_the_largest_score_sum():
     reads = [("J7NHGWVDG9TXJ", 0.9), ("POKEMONCOMRED", 0.95), ("J7NHGWVDG9TXJ", 0.5)]
     assert vote(reads) == ("J7N-HGWV-DG9-TXJ", pytest.approx(1.4 / 2.35), 3)

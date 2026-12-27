@@ -14,6 +14,8 @@ import numpy as np
 # Characters of a code in each dash-separated group, for example `J7N-HGWV-DG9-TXJ`.
 CODE_GROUPS = (3, 4, 3, 3)
 CODE_LENGTH = 13
+# Characters of a code. Codes have no vowels and no characters that look like others.
+CODE_ALPHABET = frozenset("24679BCDGHJKLMNPQRTVWXYZ")
 
 # Maximum value of a `uint8` pixel.
 PIXEL_MAX = 255.0
@@ -183,10 +185,13 @@ def normalize_code(text: str) -> Optional[str]:
     """Keep only the ASCII letters and digits in upper case.
 
     Returns:
-        The 13 characters of a code without dashes, or None for other text.
+        The 13 characters of a code without dashes, or None for other text or
+        for a character that is not in `CODE_ALPHABET`.
     """
     chars = re.sub(r"[^A-Za-z0-9]", "", text).upper()
-    return chars if len(chars) == CODE_LENGTH else None
+    if len(chars) != CODE_LENGTH or not set(chars) <= CODE_ALPHABET:
+        return None
+    return chars
 
 
 def format_code(text: str) -> str:
