@@ -15,6 +15,7 @@ import cv2
 import numpy as np
 
 from moecodes_device.reader import (
+    align_partial,
     card_crop,
     ctc_decode,
     det_input,
@@ -35,7 +36,7 @@ CODES_COLUMNS = ["video_id", "sighting", "code", "confidence", "reads"]
 # An engine takes one input array with the batch dimension. It gives the output
 # arrays without the batch dimension.
 Engine = Callable[[np.ndarray], List[np.ndarray]]
-# A read is a code from `normalize_code` and its score.
+# A read is a code from `normalize_code` or `align_partial` and its score.
 Read = Tuple[str, float]
 
 
@@ -72,7 +73,7 @@ def make_read_box(
             for image in (line, cv2.rotate(line, cv2.ROTATE_180)):
                 probs = rec_engine(rec_input(image, rec_size[0], rec_size[1]))[0]
                 text, char_probs = ctc_decode(probs, keys)
-                code = normalize_code(text)
+                code = normalize_code(text) or align_partial(text)
                 if code:
                     reads.append((code, float(char_probs.mean())))
         return reads

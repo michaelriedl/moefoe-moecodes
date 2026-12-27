@@ -89,11 +89,17 @@ in frames per second and the number of sightings. A sighting is one code card in
 the memory use, run `tegrastats` in a second terminal.
 
 The read stage finds the text lines in each box and reads each line two times: as it is and turned
-by 180 degrees. A read with 13 letters and digits is a code read. The stage adds the `code` and
-`code_confidence` columns of the best read to `detections.csv`. It also writes `output/<id>/codes.csv`
-with the columns `video_id`, `sighting`, `code`, `confidence` and `reads`. The `code` is the read
-with the largest score sum of the sighting, and `confidence` is its share of all scores. `reads` is
-the number of code reads. The `code` is empty when the sighting has no code read.
+by 180 degrees. A read with 13 code characters is a full read. A read with hidden characters is a
+partial read when its dash groups fit the 3-4-3-3 groups of a code in only one position. The stage
+adds the `code` and `code_confidence` columns of the best read to `detections.csv`. It also writes
+`output/<id>/codes.csv` with the columns `video_id`, `sighting`, `code`, `confidence` and `reads`.
+
+- With full reads, the `code` is the full read with the largest score sum of the sighting. The
+  `confidence` is its share of all scores, and `reads` is the number of full reads.
+- Without full reads, the partial reads vote for each position. A position is `?` when fewer than
+  half of the partial reads show it, for example `J7N-HGWV-DG9-TX?`. The `confidence` is the mean
+  share of the visible characters, and `reads` is the number of partial reads.
+- The `code` is empty when the sighting has no full read and no partial read.
 
 To run only one stage, use these commands:
 

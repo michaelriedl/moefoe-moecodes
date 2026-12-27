@@ -20,11 +20,18 @@ def test_a_sighting_without_a_code_is_unreadable():
             "confidence": "0.9",
         },
         {"video_id": "v", "sighting": "1", "code": "", "confidence": "0.0"},
+        {
+            "video_id": "v",
+            "sighting": "2",
+            "code": "J7N-HGWV-DG9-T??",
+            "confidence": "0.8",
+        },
     ]
     rows = propose_codes.propose(codes)
     assert [(r["kind"], r["code"], r["proposal_score"]) for r in rows] == [
         ("code", "J7N-HGWV-DG9-TXJ", "0.9"),
         ("unreadable", "", "0.0"),
+        ("partial", "J7N-HGWV-DG9-T??", "0.8"),
     ]
 
 
