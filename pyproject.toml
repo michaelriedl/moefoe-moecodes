@@ -13,6 +13,8 @@ dependencies = [
     "pydantic>=2.14.4",
     "tensorboard>=2.20.0",
     "yt-dlp>=2026.11.23",
+    "yt-dlp-ejs>=0.8.0",
+    "deno>=2.9.10",
 ]
 
 [project.optional-dependencies]

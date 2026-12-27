@@ -45,12 +45,16 @@ of `config.json`.
    PYTHONPATH=lib python3 -m pip install --target lib pycuda==2020.1
    ```
 
-3. Download the yt-dlp binary for the Nano:
+3. Download the yt-dlp binary and the Deno binary for the Nano. yt-dlp needs Deno, a JavaScript
+   runtime, to get all video formats from YouTube.
 
    ```bash
    cd ~/moecodes
    wget https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_linux_aarch64
    chmod +x yt-dlp_linux_aarch64
+   wget https://github.com/denoland/deno/releases/latest/download/deno-aarch64-unknown-linux-gnu.zip
+   python3 -m zipfile -e deno-aarch64-unknown-linux-gnu.zip . && chmod +x deno
+   rm deno-aarch64-unknown-linux-gnu.zip
    ```
 
 4. Make sure that the Nano has swap. Run `free -h`. If the `Swap` line shows 0, make a 4 GB swap
@@ -111,7 +115,7 @@ instead of the URL.
 - `max_gap_seconds`: a longer time between two frames with a code card starts a new sighting.
 - `jpeg_quality`: JPEG quality of the saved frames.
 - `capture_pipeline`: GStreamer pipeline that decodes the video in hardware.
-- `ytdlp`, `video_dir`, `engine`, `anchors` and `model_info`: paths of the files.
+- `ytdlp`, `deno`, `video_dir`, `engine`, `anchors` and `model_info`: paths of the files.
 - `det_engine`, `rec_engine` and `rec_keys`: paths of the code reader files.
 - `det_size`: side of the square text detector input. `rec_size`: recognizer input `[height, width]`.
   They must agree with the export.
