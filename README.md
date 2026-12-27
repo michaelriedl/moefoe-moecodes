@@ -135,6 +135,9 @@ validation frames. The model starts from the COCO weights of SSDLite MobileNetV3
 head. The training logs the loss and the mAP after each epoch, and it writes the weights to
 `outputs/<date>/<time>/model.pt`.
 
+The training also writes TensorBoard logs to the same folder: the loss of each step, and the learning
+rate and the validation mAP of each epoch. Show them: `uv run tensorboard --logdir outputs`
+
 - On average, frames with a code card are 25% of each batch (`positive_fraction`).
 - The augmentation flips frames horizontally (`flip_probability`) and turns them by 180 degrees
   (`rotate_probability`).
