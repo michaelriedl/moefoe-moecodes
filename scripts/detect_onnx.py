@@ -4,7 +4,7 @@ The script uses onnxruntime instead of TensorRT. It writes the same output
 as the Nano: the sighting frames and `detections.csv`.
 
 Usage:
-    uv run --extra cpu python scripts/detect_onnx.py <video> <out_dir> <export_dir>
+    uv run python scripts/detect_onnx.py <video> <out_dir> <export_dir>
 """
 
 import json
@@ -27,7 +27,16 @@ def main(video: Path, out_dir: Path, export_dir: Path) -> None:
         video: Path to the video file.
         out_dir: Folder for the output. The script adds a folder for the video.
         export_dir: Folder with `model.onnx`, `anchors.npy` and `model.json`.
+
+    Raises:
+        FileExistsError: If the video folder has `proposed_codes.csv`. The run
+            deletes the video folder, and that file can have checked codes.
     """
+    proposed = out_dir / video.stem / "proposed_codes.csv"
+    if proposed.exists():
+        raise FileExistsError(
+            f"{proposed} can have checked codes. Use another out_dir."
+        )
     config = json.loads(DEVICE_CONFIG.read_text())
     anchors = np.load(export_dir / "anchors.npy")
     info = json.loads((export_dir / "model.json").read_text())

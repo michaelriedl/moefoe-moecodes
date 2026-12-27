@@ -5,7 +5,7 @@ as the Nano: the `code` columns of `detections.csv` and `codes.csv`.
 Run it from the repository root, because it reads `device/config.json`.
 
 Usage:
-    uv run --extra cpu python scripts/read_onnx.py <video_out_dir> <export_dir>
+    uv run python scripts/read_onnx.py <video_out_dir> <export_dir>
 """
 
 import json
