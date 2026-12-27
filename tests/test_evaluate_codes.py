@@ -41,17 +41,21 @@ def test_evaluate_matches_sightings_by_shared_frames():
 
 
 def test_evaluate_scores_a_read_on_a_partial_sighting_by_the_visible_characters():
-    checked_rows = _rows(1, range(0, 5)) + _rows(2, range(10, 15))
+    checked_rows = (
+        _rows(1, range(0, 5)) + _rows(2, range(10, 15)) + _rows(3, range(20, 25))
+    )
     checked_codes = [
         {"sighting": "1", "kind": "partial", "code": "J7N-HGWV-DG9-TX?"},
         {"sighting": "2", "kind": "partial", "code": "J7N-HGWV-DG9-TX?"},
+        {"sighting": "3", "kind": "partial", "code": "J7N-HGWV-DG9-TX?"},
     ]
     output_codes = [
         {"sighting": "1", "code": "J7N-HGWV-DG9-TXJ", "confidence": "0.9"},
         {"sighting": "2", "code": "J7N-HGWV-DG9-TAJ", "confidence": "0.9"},
+        {"sighting": "3", "code": "J7N-HGWV-DG9-T??", "confidence": "0.9"},
     ]
     result = evaluate_codes.evaluate(
         checked_rows, output_codes, checked_rows, checked_codes
     )
-    assert (result["partial"], result["partial_matches"]) == (2, 1)
+    assert (result["partial"], result["partial_matches"]) == (3, 2)
     assert result["false_codes"] == 1

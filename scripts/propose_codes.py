@@ -2,7 +2,8 @@
 
 Run `scripts/read_onnx.py` on the video folder first. The script turns
 `codes.csv` into `proposed_codes.csv`. Check and correct the proposals by hand.
-A sighting without a code gets `kind=unreadable`.
+A sighting without a code gets `kind=unreadable`, and a code with `?` gets
+`kind=partial`.
 
 Usage:
     uv run python scripts/propose_codes.py data/codes/<video_id>
@@ -15,13 +16,20 @@ from pathlib import Path
 FIELDS = ["video_id", "sighting", "kind", "code", "proposal", "proposal_score"]
 
 
+def kind(code: str) -> str:
+    """Give the kind of a read code: `code`, `partial` or `unreadable`."""
+    if not code:
+        return "unreadable"
+    return "partial" if "?" in code else "code"
+
+
 def propose(codes: list[dict[str, str]]) -> list[dict[str, str]]:
     """Make one proposed row from each row of `codes.csv`."""
     return [
         {
             "video_id": row["video_id"],
             "sighting": row["sighting"],
-            "kind": "code" if row["code"] else "unreadable",
+            "kind": kind(row["code"]),
             "code": row["code"],
             "proposal": row["code"],
             "proposal_score": row["confidence"],

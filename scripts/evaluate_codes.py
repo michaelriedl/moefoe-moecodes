@@ -86,8 +86,9 @@ def evaluate(
             confidences["partial"].append(confidence)
             if found and found["code"]:
                 # A read code that agrees with all visible characters is a match.
+                # A hidden character in the read code agrees with any character.
                 agrees = all(
-                    a in ("?", b)
+                    "?" in (a, b) or a == b
                     for a, b in zip(checked["code"], found["code"], strict=True)
                 )
                 partial_matches += agrees

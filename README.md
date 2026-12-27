@@ -12,6 +12,8 @@ The program has two stages:
 2. **Code reader:** the PP-OCRv5 mobile text detector and recognizer of PaddleOCR read the text in
    each card box. These models need no more training. A vote over all reads of a sighting gives the
    code. The vote discards a read with a character that codes do not use, for example a vowel.
+   When a hand hides part of the code, the reader gives a partial code with `?` in each hidden
+   position, for example `J7N-HGWV-DG9-TX?`.
 
 ## Set up
 
@@ -182,7 +184,7 @@ changes `detections.csv`, so do not run it on the checked folder:
 
 The script prints the share of exact codes and the number of false codes. A false code is a code on
 an `unreadable` or `no_card` sighting, or a code that disagrees with the visible characters of a
-`partial` sighting.
+`partial` sighting. A `?` in the read code agrees with each character.
 
 ## Deployment
 

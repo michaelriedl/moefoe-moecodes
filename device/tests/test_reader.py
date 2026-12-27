@@ -2,6 +2,7 @@ import numpy as np
 import pytest
 
 from moecodes_device.reader import (
+    align_partial,
     card_crop,
     ctc_decode,
     normalize_code,
@@ -71,3 +72,26 @@ def test_vote_takes_the_largest_score_sum():
     reads = [("J7NHGWVDG9TXJ", 0.9), ("POKEMONCOMRED", 0.95), ("J7NHGWVDG9TXJ", 0.5)]
     assert vote(reads) == ("J7N-HGWV-DG9-TXJ", pytest.approx(1.4 / 2.35), 3)
     assert vote([]) == ("", 0.0, 0)
+
+
+def test_align_partial_puts_the_hidden_characters_in_their_positions():
+    assert align_partial("KXB-2TQ4-TGB-G.") == "KXB2TQ4TGBG??"
+    assert align_partial("VH-Q9TX-HRI") is None  # I is not a code character.
+    assert align_partial("VH-Q9TX-HRL") == "?VHQ9TXHRL???"
+
+
+def test_align_partial_refuses_text_without_one_group_alignment():
+    assert align_partial("KDW-KH") is None  # Fits more than one pair of groups.
+    assert align_partial("2TQ4") is None  # One group is not enough.
+    assert align_partial("Sun & Moon") is None
+    assert align_partial("KXB2TQ4TGBG") is None
+
+
+def test_vote_of_partial_reads_needs_half_of_the_reads_for_a_position():
+    reads = [("KXB2TQ4TGBG??", 0.9), ("KXB2TQ4TGBG??", 0.8), ("KXB2TQ4TGBGJ?", 0.4)]
+    assert vote(reads) == ("KXB-2TQ4-TGB-G??", 1.0, 3)
+
+
+def test_vote_ignores_partial_reads_when_a_sighting_has_a_full_read():
+    reads = [("J7NHGWVDG9TXJ", 0.5), ("J7NHGWVDG9T??", 0.9), ("J7NHGWVDG9T??", 0.9)]
+    assert vote(reads) == ("J7N-HGWV-DG9-TXJ", 1.0, 1)

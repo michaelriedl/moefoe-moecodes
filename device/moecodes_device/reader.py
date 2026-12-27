@@ -16,6 +16,8 @@ CODE_GROUPS = (3, 4, 3, 3)
 CODE_LENGTH = 13
 # Characters of a code. Codes have no vowels and no characters that look like others.
 CODE_ALPHABET = frozenset("24679BCDGHJKLMNPQRTVWXYZ")
+# Mark of a hidden character in a partial code, for example `J7N-HGWV-DG9-TX?`.
+HIDDEN = "?"
 
 # Maximum value of a `uint8` pixel.
 PIXEL_MAX = 255.0
@@ -194,6 +196,37 @@ def normalize_code(text: str) -> Optional[str]:
     return chars
 
 
+def align_partial(text: str) -> Optional[str]:
+    """Align a read with hidden characters to the dash groups of a code.
+
+    Inner groups have the full length of their slot in `CODE_GROUPS`. The
+    first group can lose characters at its start and the last group at its
+    end. The read must have two groups or more and fit only one position.
+
+    Returns:
+        The 13 characters with `HIDDEN` in each hidden position, or None.
+    """
+    groups = re.sub(r"[^A-Z0-9-]", "", text.upper()).strip("-").split("-")
+    if len(groups) < 2 or not set("".join(groups)) <= CODE_ALPHABET:
+        return None
+    fits = []
+    for first in range(len(CODE_GROUPS) - len(groups) + 1):
+        sizes = CODE_GROUPS[first : first + len(groups)]
+        inner_fit = all(len(g) == s for g, s in zip(groups[1:-1], sizes[1:-1]))
+        if inner_fit and len(groups[0]) <= sizes[0] and len(groups[-1]) <= sizes[-1]:
+            fits.append(first)
+    if len(fits) != 1:
+        return None
+    slots = [HIDDEN * size for size in CODE_GROUPS]
+    for i, group in enumerate(groups):
+        size = CODE_GROUPS[fits[0] + i]
+        # The first group is the end of its slot. Other groups start their slot.
+        slots[fits[0] + i] = (
+            group.rjust(size, HIDDEN) if i == 0 else group.ljust(size, HIDDEN)
+        )
+    return "".join(slots)
+
+
 def format_code(text: str) -> str:
     """Add the dashes of `CODE_GROUPS` to a code."""
     parts = []
@@ -207,17 +240,42 @@ def format_code(text: str) -> str:
 def vote(reads: List[Tuple[str, float]]) -> Tuple[str, float, int]:
     """Combine the code reads of one sighting into one code.
 
+    The full reads vote first. Without a full read, the partial reads vote
+    for each position. A position stays hidden when fewer than half of the
+    partial reads show it.
+
     Args:
-        reads: Pairs of a code from `normalize_code` and its read score.
+        reads: Pairs of a code from `normalize_code` or `align_partial` and its
+            read score.
 
     Returns:
-        The formatted code with the largest score sum, its share of the total
-        score sum as the confidence, and the number of reads.
+        The formatted code, its confidence and the number of reads that voted.
+        A full code has the largest score sum, and the confidence is its share
+        of all score sums. The confidence of a partial code is the mean share
+        of its visible characters.
     """
-    totals: Dict[str, float] = {}
-    for code, score in reads:
-        totals[code] = totals.get(code, 0.0) + score
-    if not totals:
+    full = [r for r in reads if HIDDEN not in r[0]]
+    if full:
+        totals: Dict[str, float] = {}
+        for code, score in full:
+            totals[code] = totals.get(code, 0.0) + score
+        best = max(totals, key=lambda c: totals[c])
+        return format_code(best), totals[best] / sum(totals.values()), len(full)
+    if not reads:
         return "", 0.0, 0
-    best = max(totals, key=lambda c: totals[c])
-    return format_code(best), totals[best] / sum(totals.values()), len(reads)
+    chars = []
+    shares = []
+    for position in range(CODE_LENGTH):
+        shown = [(c[position], s) for c, s in reads if c[position] != HIDDEN]
+        if 2 * len(shown) < len(reads):
+            chars.append(HIDDEN)
+            continue
+        totals = {}
+        for char, score in shown:
+            totals[char] = totals.get(char, 0.0) + score
+        best = max(totals, key=lambda c: totals[c])
+        chars.append(best)
+        shares.append(totals[best] / sum(totals.values()))
+    if not shares:
+        return "", 0.0, 0
+    return format_code("".join(chars)), sum(shares) / len(shares), len(reads)
