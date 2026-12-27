@@ -1,4 +1,7 @@
-"""Read the codes of the card boxes with the PP-OCRv5 text detector and recognizer.
+"""Read the codes of the card boxes from their QR codes and text.
+
+The QR code of a box gives its code. A box without a QR code goes to the
+PP-OCRv5 text detector and recognizer.
 
 Usage:
     python3 -m moecodes_device.read <video_dir> [--config config.json]
@@ -9,11 +12,12 @@ import csv
 import json
 import logging
 from pathlib import Path
-from typing import Callable, Dict, List, Sequence, Tuple
+from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 import cv2
 import numpy as np
 
+from moecodes_device.qr import make_read_qr
 from moecodes_device.reader import (
     align_partial,
     card_crop,
@@ -84,8 +88,12 @@ def make_read_box(
 def read_video(
     video_dir: Path,
     read_box: Callable[[np.ndarray, np.ndarray], List[Read]],
+    read_qr: Callable[[np.ndarray, np.ndarray], Optional[str]],
 ) -> Path:
     """Read the code of each box of a video and vote one code for each sighting.
+
+    A box with a QR code gets its code without a text read. The QR codes of a
+    sighting vote for its code. A sighting without a QR code uses its text reads.
 
     The function adds the `code` and `code_confidence` columns to
     `detections.csv`. It replaces these columns if they exist.
@@ -94,6 +102,7 @@ def read_video(
         video_dir: Output folder of the detector stage for one video.
         read_box: Function that gives the code reads of a box `(x1, y1, x2, y2)`
             in a BGR frame.
+        read_qr: Function that gives the code in the QR code of a box, or None.
 
     Returns:
         The path of `codes.csv`.
@@ -108,19 +117,25 @@ def read_video(
         rows = list(reader)
 
     reads: Dict[Tuple[str, int], List[Read]] = {}
+    qr_reads: Dict[Tuple[str, int], List[Read]] = {}
     for row in rows:
         name = f"{row['video_id']}_{int(row['frame']):06d}.jpg"
         frame = cv2.imread(str(video_dir / "frames" / name))
         if frame is None:
             raise OSError(f"OpenCV cannot read the frame {name}.")
         box = np.array([float(row[k]) for k in ("x1", "y1", "x2", "y2")])
-        box_reads = read_box(frame, box)
+        key = (row["video_id"], int(row["sighting"]))
+        qr_code = read_qr(frame, box)
+        if qr_code:
+            qr_reads.setdefault(key, []).append((qr_code, 1.0))
+            box_reads = [(qr_code, 1.0)]
+        else:
+            box_reads = read_box(frame, box)
+            reads.setdefault(key, []).extend(box_reads)
         # The row gets the read with the best score.
         code, score = max(box_reads, key=lambda r: r[1], default=("", 0.0))
         row["code"] = format_code(code) if code else ""
         row["code_confidence"] = f"{score:.4f}"
-        key = (row["video_id"], int(row["sighting"]))
-        reads.setdefault(key, []).extend(box_reads)
 
     with open(str(csv_path), "w", newline="") as file:
         writer = csv.DictWriter(file, columns + READ_COLUMNS)
@@ -131,8 +146,9 @@ def read_video(
     with open(str(codes_path), "w", newline="") as file:
         writer = csv.writer(file)
         writer.writerow(CODES_COLUMNS)
-        for (video_id, sighting), sighting_reads in sorted(reads.items()):
-            code, confidence, n_reads = vote(sighting_reads)
+        for key in sorted(set(reads) | set(qr_reads)):
+            video_id, sighting = key
+            code, confidence, n_reads = vote(qr_reads.get(key) or reads[key])
             writer.writerow([video_id, sighting, code, f"{confidence:.4f}", n_reads])
     return codes_path
 
@@ -165,7 +181,8 @@ def main() -> None:
         config["rec_size"],
         load_keys(Path(config["rec_keys"])),
     )
-    log.info("Wrote %s", read_video(args.video_dir, read_box))
+    read_qr = make_read_qr(config["qr_width"], config["qr_padding"])
+    log.info("Wrote %s", read_video(args.video_dir, read_box, read_qr))
 
 
 if __name__ == "__main__":

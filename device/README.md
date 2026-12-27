@@ -88,13 +88,17 @@ The program runs two stages, each in its own process. The detector stage writes
 in frames per second and the number of sightings. A sighting is one code card in the video. To record
 the memory use, run `tegrastats` in a second terminal.
 
-The read stage finds the text lines in each box and reads each line two times: as it is and turned
-by 180 degrees. A read with 13 code characters is a full read. A read with hidden characters is a
+The read stage first reads the QR code of each box with zbar. The `libzbar0` package of JetPack has
+zbar. A box with a QR code gets its code, and a sighting with QR codes gets the code with the most QR
+reads. For the other boxes, the read stage finds the text lines in each box and reads each line two
+times: as it is and turned by 180 degrees. A read with 13 code characters is a full read. A read with hidden characters is a
 partial read when its dash groups fit the 3-4-3-3 groups of a code in only one position. The stage
 adds the `code` and `code_confidence` columns of the best read to `detections.csv`. It also writes
 `output/<id>/codes.csv` with the columns `video_id`, `sighting`, `code`, `confidence` and `reads`.
 
-- With full reads, the `code` is the full read with the largest score sum of the sighting. The
+- With QR reads, the `code` is the QR code with the most reads. The `confidence` is its share of the
+  QR reads, and `reads` is the number of QR reads.
+- Else with full reads, the `code` is the full read with the largest score sum of the sighting. The
   `confidence` is its share of all scores, and `reads` is the number of full reads.
 - Without full reads, the partial reads vote for each position. A position is `?` when fewer than
   half of the partial reads show it, for example `J7N-HGWV-DG9-TX?`. The `confidence` is the mean
@@ -125,3 +129,5 @@ instead of the URL.
 - `det_engine`, `rec_engine` and `rec_keys`: paths of the code reader files.
 - `det_size`: side of the square text detector input. `rec_size`: recognizer input `[height, width]`.
   They must agree with the export.
+- `qr_width`: width in pixels of the card crop for the QR decoder. `qr_padding`: added space on each
+  side of the box for the QR decoder, as a part of the box size.

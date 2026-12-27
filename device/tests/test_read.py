@@ -20,6 +20,10 @@ def fake_read_box(frame, box):
     return READS[float(box[0])]
 
 
+def no_qr(frame, box):
+    return None
+
+
 def write_video_dir(path, rows):
     (path / "frames").mkdir(parents=True)
     with open(str(path / "detections.csv"), "w", newline="") as file:
@@ -58,7 +62,7 @@ def header(path):
 
 def test_read_video_adds_the_reads_and_votes_each_sighting(video_dir):
     # Sighting 0: two boxes with three reads; sighting 1: one box without a read.
-    rows, codes = read_outputs(read_video(video_dir, fake_read_box))
+    rows, codes = read_outputs(read_video(video_dir, fake_read_box, no_qr))
     assert [r["code"] for r in rows] == ["POK-EMON-COM-RED", "J7N-HGWV-DG9-TXJ", ""]
     assert rows[2]["code_confidence"] == "0.0000"
     assert [(c["sighting"], c["code"], c["reads"]) for c in codes] == [
@@ -68,10 +72,30 @@ def test_read_video_adds_the_reads_and_votes_each_sighting(video_dir):
 
 
 def test_a_second_read_replaces_the_code_columns(video_dir):
-    read_video(video_dir, fake_read_box)
-    read_video(video_dir, fake_read_box)
+    read_video(video_dir, fake_read_box, no_qr)
+    read_video(video_dir, fake_read_box, no_qr)
     assert header(video_dir / "detections.csv").count("code") == 1
 
 
 def test_a_video_without_boxes_gives_an_empty_codes_file(empty_video_dir):
-    assert read_outputs(read_video(empty_video_dir, fake_read_box))[1] == []
+    assert read_outputs(read_video(empty_video_dir, fake_read_box, no_qr))[1] == []
+
+
+def test_a_qr_code_gives_the_code_of_its_box_and_sighting(video_dir):
+    def read_qr(frame, box):
+        return "KDWKH26Q6YTWC" if box[0] == 2.0 else None
+
+    def read_box(frame, box):
+        assert box[0] != 2.0, "A box with a QR code needs no text read."
+        return fake_read_box(frame, box)
+
+    rows, codes = read_outputs(read_video(video_dir, read_box, read_qr))
+    assert (rows[1]["code"], rows[1]["code_confidence"]) == (
+        "KDW-KH26-Q6Y-TWC",
+        "1.0000",
+    )
+    assert [(c["code"], c["confidence"], c["reads"]) for c in codes][0] == (
+        "KDW-KH26-Q6Y-TWC",
+        "1.0000",
+        "1",
+    )
