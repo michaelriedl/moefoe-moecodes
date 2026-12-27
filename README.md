@@ -9,8 +9,9 @@ sighting is one code card that stays in view in the video.
 The program has two stages:
 
 1. **Detector:** a trained SSDLite MobileNetV3 model finds the code cards in the video frames.
-2. **Code reader:** the PP-OCRv5 mobile text detector and recognizer of PaddleOCR read the text in
-   each card box. These models need no more training. A vote over all reads of a sighting gives the
+2. **Code reader:** zbar reads the QR code of each card box. The QR code holds the code. For a box
+   without a readable QR code, the PP-OCRv5 mobile text detector and recognizer of PaddleOCR read the
+   text in the box. These models need no more training. A vote over all reads of a sighting gives the
    code. The vote discards a read with a character that codes do not use, for example a vowel.
    When a hand hides part of the code, the reader gives a partial code with `?` in each hidden
    position, for example `J7N-HGWV-DG9-TX?`.
@@ -20,8 +21,9 @@ The program has two stages:
 1. Install the environment. Use the `cu132` extra on a computer with an NVIDIA GPU, or else the `cpu`
    extra:
    `uv sync --extra cu132`
-2. Get a Kaggle API token. The training downloads the private detector dataset with `kagglehub`.
-3. Get access to a CVAT server for the box labels. See [Check the labels](#check-the-labels).
+2. Install the zbar library for the QR codes: `sudo apt install libzbar0`
+3. Get a Kaggle API token. The training downloads the private detector dataset with `kagglehub`.
+4. Get access to a CVAT server for the box labels. See [Check the labels](#check-the-labels).
 
 ## Data
 

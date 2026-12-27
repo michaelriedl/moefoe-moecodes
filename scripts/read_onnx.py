@@ -13,16 +13,25 @@ import logging
 import sys
 from pathlib import Path
 
+import cv2
 import numpy as np
 import onnxruntime as ort
+from moecodes_device.qr import make_read_qr
 from moecodes_device.read import load_keys, make_read_box, read_video
 
 DEVICE_CONFIG = Path("device/config.json")
+# Threads of each onnxruntime session. More threads make parallel runs slower.
+ONNX_THREADS = 4
 
 
 def onnx_engine(path: Path):
     """Make an engine of an ONNX file with the convention of `moecodes_device.read`."""
-    session = ort.InferenceSession(str(path), providers=["CPUExecutionProvider"])
+    options = ort.SessionOptions()
+    options.intra_op_num_threads = ONNX_THREADS
+    options.inter_op_num_threads = 1
+    session = ort.InferenceSession(
+        str(path), options, providers=["CPUExecutionProvider"]
+    )
     input_name = session.get_inputs()[0].name
 
     def engine(x: np.ndarray) -> list[np.ndarray]:
@@ -46,9 +55,11 @@ def main(video_dir: Path, export_dir: Path) -> None:
         config["rec_size"],
         load_keys(export_dir / "rec_keys.txt"),
     )
-    logging.info("Wrote %s", read_video(video_dir, read_box))
+    read_qr = make_read_qr(config["qr_width"], config["qr_padding"])
+    logging.info("Wrote %s", read_video(video_dir, read_box, read_qr))
 
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
+    cv2.setNumThreads(1)
     main(Path(sys.argv[1]), Path(sys.argv[2]))

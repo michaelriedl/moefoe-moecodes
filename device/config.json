@@ -17,5 +17,7 @@
     48,
     320
   ],
-  "rec_keys": "rec_keys.txt"
+  "rec_keys": "rec_keys.txt",
+  "qr_width": 400,
+  "qr_padding": 0.05
 }
