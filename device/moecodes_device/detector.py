@@ -4,7 +4,7 @@ The functions copy the torchvision SSDLite pre-processing and post-processing,
 so that the device gets the same boxes from the same model outputs.
 """
 
-from typing import Tuple
+from typing import Callable, List, Tuple
 
 import cv2
 import numpy as np
@@ -101,6 +101,34 @@ def decode_boxes(
         ],
         axis=1,
     )
+
+
+def make_detect(
+    engine: Callable[[np.ndarray], List[np.ndarray]],
+    anchors: np.ndarray,
+    info: dict,
+    score_threshold: float,
+) -> Callable[[np.ndarray], Tuple[np.ndarray, np.ndarray]]:
+    """Make a function that finds the code card boxes in a BGR frame.
+
+    Args:
+        engine: Function that gives `cls_logits` and `bbox_regression` of one
+            input, without the batch dimension.
+        anchors: Anchor boxes of the export.
+        info: Model information of the export.
+        score_threshold: Minimum score of a box.
+
+    Returns:
+        A function of a frame that gives the boxes and their scores.
+    """
+
+    def detect(frame: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+        cls_logits, bbox_regression = engine(preprocess(frame, info))
+        return postprocess(
+            cls_logits, bbox_regression, anchors, info, score_threshold, frame.shape[:2]
+        )
+
+    return detect
 
 
 def postprocess(

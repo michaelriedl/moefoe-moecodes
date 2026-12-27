@@ -4,6 +4,7 @@ import shutil
 from pathlib import Path
 
 import cv2
+from moecodes_device.pipeline import frame_name
 from pydantic import HttpUrl
 from yt_dlp import YoutubeDL
 
@@ -49,6 +50,6 @@ def extract_frames(video_path: Path, out_dir: Path, stride: int) -> None:
     while capture.grab():
         if index % stride == 0:
             _, frame = capture.retrieve()
-            cv2.imwrite(str(image_dir / f"{video_id}_{index:06d}.jpg"), frame)
+            cv2.imwrite(str(image_dir / frame_name(video_id, index)), frame)
         index += 1
     capture.release()

@@ -12,7 +12,9 @@ import statistics
 import sys
 from pathlib import Path
 
-from moecodes_device.reader import CODE_LENGTH
+from moecodes_device.reader import CODE_LENGTH, HIDDEN
+
+from moecodes.codes import CODES_FILE
 
 
 def _mean(values: list[float]) -> float:
@@ -88,7 +90,7 @@ def evaluate(
                 # A read code that agrees with all visible characters is a match.
                 # A hidden character in the read code agrees with any character.
                 agrees = all(
-                    "?" in (a, b) or a == b
+                    HIDDEN in (a, b) or a == b
                     for a, b in zip(checked["code"], found["code"], strict=True)
                 )
                 partial_matches += agrees
@@ -133,7 +135,7 @@ def main(output_dir: Path, checked_dir: Path) -> None:
         _read_csv(output_dir / "detections.csv"),
         _read_csv(output_dir / "codes.csv"),
         _read_csv(checked_dir / "detections.csv"),
-        _read_csv(checked_dir / "proposed_codes.csv"),
+        _read_csv(checked_dir / CODES_FILE),
     )
     for name, value in result.items():
         print(f"{output_dir.name}: {name} {value:.3f}")

@@ -11,7 +11,7 @@ from pathlib import Path
 
 import numpy as np
 
-from moecodes_device.detector import postprocess, preprocess
+from moecodes_device.detector import make_detect
 from moecodes_device.engine import TrtEngine
 from moecodes_device.pipeline import run
 
@@ -30,19 +30,12 @@ def main() -> None:
     engine = TrtEngine(
         Path(config["engine"]), "image", ["cls_logits", "bbox_regression"]
     )
-    anchors = np.load(config["anchors"])
-    info = json.loads(Path(config["model_info"]).read_text())
-
-    def detect(frame):
-        cls_logits, bbox_regression = engine(preprocess(frame, info))
-        return postprocess(
-            cls_logits,
-            bbox_regression,
-            anchors,
-            info,
-            config["score_threshold"],
-            frame.shape[:2],
-        )
+    detect = make_detect(
+        engine,
+        np.load(config["anchors"]),
+        json.loads(Path(config["model_info"]).read_text()),
+        config["score_threshold"],
+    )
 
     csv_path = run(
         args.video,

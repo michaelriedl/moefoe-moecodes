@@ -74,7 +74,8 @@ def main(cfg: DictConfig) -> None:
             images = [load_image(path) for path in batch]
             preds = model([image.to(config.device) for image in images])
             for path, image, pred in zip(batch, images, preds, strict=True):
-                keep = pred["scores"] >= config.score_threshold
+                # The same rule as the device: the score must be above the threshold.
+                keep = pred["scores"] > config.score_threshold
                 labels[path] = to_yolo_lines(
                     {k: v[keep] for k, v in pred.items()},
                     image.shape[2],

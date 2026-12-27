@@ -14,6 +14,7 @@ def test_check_row_accepts_valid_rows():
     [
         ("maybe", ""),
         ("code", "J4JRNBW"),
+        ("code", "J4J-RNBW-KZ7-MTO"),  # O is not a code character.
         ("unreadable", "J4J-RNBW-KZ7-MT9"),
         ("code", "J4J-RNBW-KZ7-MT?"),
         ("partial", "J4J-RNBW-KZ7-MT9"),
