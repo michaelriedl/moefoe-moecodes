@@ -10,6 +10,7 @@ from hydra.core.hydra_config import HydraConfig
 from omegaconf import DictConfig, OmegaConf
 from torch import nn
 from torch.utils.data import DataLoader, WeightedRandomSampler
+from torch.utils.tensorboard import SummaryWriter
 from torchmetrics.detection import MeanAveragePrecision
 
 from moecodes.config import TrainConfig
@@ -75,9 +76,13 @@ def main(cfg: DictConfig) -> None:
         weight_decay=config.weight_decay,
     )
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, config.epochs)
+    output_dir = Path(HydraConfig.get().runtime.output_dir)
+    writer = SummaryWriter(output_dir)
 
+    step = 0
     for epoch in range(config.epochs):
         model.train()
+        writer.add_scalar("learning_rate", scheduler.get_last_lr()[0], epoch + 1)
         for images, targets in train_loader:
             images = [image.to(config.device) for image in images]
             targets = [{k: v.to(config.device) for k, v in t.items()} for t in targets]
@@ -85,8 +90,12 @@ def main(cfg: DictConfig) -> None:
             optimizer.zero_grad()
             loss.backward()
             optimizer.step()
+            step += 1
+            writer.add_scalar("loss", loss.item(), step)
         scheduler.step()
         scores = evaluate(model, val_loader, config.device)
+        writer.add_scalar("val/mAP", scores["map"], epoch + 1)
+        writer.add_scalar("val/mAP@0.5", scores["map_50"], epoch + 1)
         log.info(
             "epoch %d: loss %.4f, mAP %.3f, mAP@0.5 %.3f",
             epoch + 1,
@@ -95,7 +104,8 @@ def main(cfg: DictConfig) -> None:
             scores["map_50"],
         )
 
-    weights_path = Path(HydraConfig.get().runtime.output_dir) / "model.pt"
+    writer.close()
+    weights_path = output_dir / "model.pt"
     torch.save(model.state_dict(), weights_path)
     log.info("Saved the weights to %s", weights_path)
 

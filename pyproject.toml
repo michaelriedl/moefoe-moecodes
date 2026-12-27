@@ -11,6 +11,7 @@ dependencies = [
     "moecodes-device",
     "opencv-python-headless>=5.1.0.95",
     "pydantic>=2.14.4",
+    "tensorboard>=2.20.0",
     "yt-dlp>=2026.11.23",
 ]
 
