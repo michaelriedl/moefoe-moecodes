@@ -11,7 +11,7 @@ The program has two stages:
 1. **Detector:** a trained SSDLite MobileNetV3 model finds the code cards in the video frames.
 2. **Code reader:** the PP-OCRv5 mobile text detector and recognizer of PaddleOCR read the text in
    each card box. These models need no more training. A vote over all reads of a sighting gives the
-   code.
+   code. The vote discards a read with a character that codes do not use, for example a vowel.
 
 ## Set up
 
