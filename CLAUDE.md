@@ -25,28 +25,38 @@ uv run ty check                   # Check the types.
 uv run pytest                     # Run the tests.
 uv run python -m moecodes.data    # Run the data pipeline.
 uv run python -m moecodes.train   # Train the detector.
+uv run tensorboard --logdir outputs   # Show the training logs.
 uv run python -m moecodes.channel # List the channel videos and mark the relevant ones.
 uv run python -m moecodes.prelabel weights=<model.pt> video_id=<id>   # Export CVAT pre-labels.
 uv run python scripts/add_cvat_video.py <export.zip> data/frames/<id> data/kaggle-dataset/frames
                                   # Add a checked CVAT task to the dataset folder.
 uvx --with six kaggle datasets version -p data/kaggle-dataset -r zip -m <msg>
                                   # Upload a new dataset version.
-uv run python -m moecodes.export weights=<model.pt>   # Export the detector to ONNX for the Nano.
-uv run --extra cpu python scripts/detect_onnx.py <video> data/codes <export_dir>
+uv run python -m moecodes.export weights=$PWD/<model.pt> hydra.run.dir=outputs/export
+                                  # Export the detector to ONNX for the Nano.
+uv run python scripts/evaluate_sightings.py <detections.csv> data/kaggle-dataset/frames data/videos <val_fraction>
+                                  # Compare the detector sightings with the labels.
+uv run yt-dlp -f "bv*[height<=720][vcodec^=avc1]" -S res,fps --no-playlist -o "data/videos720/%(id)s.%(ext)s" <url>
+                                  # Download a 720p video for the code reader.
+uv run python scripts/detect_onnx.py <video> data/codes <export_dir>
                                   # Run the detector on a video. Run from the repository root.
 uv run python scripts/propose_codes.py data/codes/<id>     # Propose the codes after the read stage.
 uv run python scripts/review_codes.py data/codes/<id>      # Check the proposed codes in a web app.
 uv run --script scripts/export_paddleocr.py <export_dir> 320 48 320
                                   # Export the PP-OCRv5 code reader to ONNX for the Nano.
-uv run --extra cpu python scripts/read_onnx.py <video_out_dir> <export_dir>
+uv run python scripts/read_onnx.py <video_out_dir> <export_dir>
                                   # Read the codes of one detector output folder. Run from the repository root.
 uv run python scripts/evaluate_codes.py <video_out_dir> data/codes/<id>
                                   # Compare the read codes with the checked codes.
 PYTHONPATH=lib python3 -m moecodes_device <url> --out-dir output   # Run on the Nano, in ~/moecodes.
+PYTHONPATH=lib python3 -m moecodes_device.detect <video> --out-dir output   # Run only the detector stage on the Nano.
 PYTHONPATH=lib python3 -m moecodes_device.read output/<id>         # Run only the read stage on the Nano.
 ```
 
 See `README.md` for the order of the steps.
+
+Do not add `--extra cpu` to `uv run` on a computer with the `cu132` extra. It replaces the CUDA PyTorch
+with the CPU PyTorch.
 
 The `cpu` and `cu132` extras select the PyTorch build. Install one of them.
 CI uses the `cpu` extra.

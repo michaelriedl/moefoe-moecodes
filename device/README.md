@@ -21,13 +21,17 @@ of `config.json`.
 
 ## Set up the Jetson Nano
 
-1. Copy this folder and the export files to the Nano:
+1. Copy the package, `config.json` and the export files to `~/moecodes` on the Nano:
 
    ```bash
-   scp -r device <nano>:~/moecodes
-   scp outputs/export/{model.onnx,anchors.npy,model.json} <nano>:~/moecodes
-   scp outputs/export/{det.onnx,rec.onnx,rec_keys.txt} <nano>:~/moecodes
+   ssh <nano> mkdir -p moecodes
+   scp -r device/moecodes_device device/config.json <nano>:~/moecodes/
+   scp outputs/export/{model.onnx,anchors.npy,model.json} <nano>:~/moecodes/
+   scp outputs/export/{det.onnx,rec.onnx,rec_keys.txt} <nano>:~/moecodes/
    ```
+
+   To update the code later, do the second command again. Do not copy the `device` folder itself:
+   if `~/moecodes` exists, scp puts it in `~/moecodes/device`, and the old code continues to run.
 
 2. Install NumPy and PyCUDA into `~/moecodes/lib`. This keeps them apart from the system NumPy
    1.13 of JetPack. pip 9 from Ubuntu 18.04 cannot use the NumPy wheel
@@ -37,7 +41,7 @@ of `config.json`.
    the CUDA compiler in the `PATH`. The PyCUDA build needs the NumPy in `lib`.
 
    ```bash
-   sudo apt install python3-pip python3-dev
+   sudo apt install python3-pip python3-dev libzbar0
    python3 -m pip install --user --upgrade pip==21.3.1
    cd ~/moecodes
    python3 -m pip install --target lib numpy==1.19.4
@@ -77,7 +81,8 @@ of `config.json`.
 ## Run the pipeline
 
 Run the commands in `~/moecodes`. The paths in `config.json` are relative to this folder. Set
-`PYTHONPATH=lib` in each command, so that Python finds NumPy and PyCUDA in `lib`.
+`PYTHONPATH=lib` in each command, so that Python finds NumPy and PyCUDA in `lib`. Each command reads
+`config.json`. To use another file, add `--config <path>`.
 
 ```bash
 PYTHONPATH=lib python3 -m moecodes_device https://youtu.be/<id> --out-dir output
@@ -91,8 +96,8 @@ the memory use, run `tegrastats` in a second terminal.
 The read stage first reads the QR code of each box with zbar. The `libzbar0` package of JetPack has
 zbar. A box with a QR code gets its code, and a sighting with QR codes gets the code with the most QR
 reads. For the other boxes, the read stage finds the text lines in each box and reads each line two
-times: as it is and turned by 180 degrees. A read with 13 code characters is a full read. A read with hidden characters is a
-partial read when its dash groups fit the 3-4-3-3 groups of a code in only one position. The stage
+times: as it is and turned by 180 degrees. A read with 13 characters of the code alphabet is a full read. A read with hidden characters is a
+partial read when it has two or more dash groups that fit the 3-4-3-3 groups of a code in only one position. The stage
 adds the `code` and `code_confidence` columns of the best read to `detections.csv`. It also writes
 `output/<id>/codes.csv` with the columns `video_id`, `sighting`, `code`, `confidence` and `reads`.
 
@@ -103,7 +108,8 @@ adds the `code` and `code_confidence` columns of the best read to `detections.cs
 - Without full reads, the partial reads vote for each position. A position is `?` when fewer than
   half of the partial reads show it, for example `J7N-HGWV-DG9-TX?`. The `confidence` is the mean
   share of the visible characters, and `reads` is the number of partial reads.
-- The `code` is empty when the sighting has no full read and no partial read.
+- The `code` is empty when the sighting has no QR read, no full read and no partial read, or when no
+  position is in half of the partial reads.
 
 To run only one stage, use these commands:
 

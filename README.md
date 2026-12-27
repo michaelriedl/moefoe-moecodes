@@ -22,7 +22,7 @@ The program has two stages:
    extra:
    `uv sync --extra cu132`
 2. Install the zbar library for the QR codes: `sudo apt install libzbar0`
-3. Get a Kaggle API token. The training downloads the private detector dataset with `kagglehub`.
+3. Get a Kaggle API token. You need it to upload a new version of the detector dataset.
 4. Get access to a CVAT server for the box labels. See [Check the labels](#check-the-labels).
 
 ## Data
@@ -32,7 +32,7 @@ them.
 
 ### Detector dataset
 
-The labeled frames are in the private Kaggle dataset
+The labeled frames are in the public Kaggle dataset
 [`michaelriedl/pokemon-code-cards-video-frames`](https://www.kaggle.com/datasets/michaelriedl/pokemon-code-cards-video-frames).
 The YouTube URLs of the videos are in `videos` in `src/moecodes/configs/data.yaml`.
 
@@ -51,10 +51,13 @@ data of the code reader, not training data. Each folder has:
 
 - `frames/` and `detections.csv`: the output of the detector on the 720p video. Each row of
   `detections.csv` is one card box, with its sighting and its frame.
-- `proposed_codes.csv`: one row for each sighting. The `kind` column is `code`, `partial` (a code
-  with hidden characters, for example `J7N-HGWV-DG9-TX?`), `unreadable` (a card with a code that a
-  person cannot read) or `no_card` (a box without a code card). Only a `code` or `partial` row has a
-  code. `checked=true` shows that a person checked the row.
+- `proposed_codes.csv`: one row for each sighting, with the columns `video_id`, `sighting`, `kind`,
+  `code`, `proposal`, `proposal_score` and `checked`.
+  - `kind` is `code`, `partial` (a code with hidden characters, for example `J7N-HGWV-DG9-TX?`),
+    `unreadable` (a card with a code that a person cannot read) or `no_card` (a box without a code
+    card). Only a `code` or `partial` row has a code.
+  - `proposal` and `proposal_score` are the code and the confidence of the reader.
+  - The review app adds `checked=true` when a person checks the row.
 
 ### Channel video list
 
@@ -100,12 +103,13 @@ The review app is a local web app. Start it for one video folder:
 
 `uv run python scripts/review_codes.py data/codes/<id>`
 
-Open the URL that the script prints. The app shows the card crops of each sighting next to the
+The app listens on `127.0.0.1:8765`. To open it from another computer, add `--host <ip>`. To use
+another port, add `--port <port>`. Open the URL that the script prints. The app shows the card crops of each sighting next to the
 proposed code. It starts at the first sighting that is not checked. Use these keys:
 
 | Key | Action |
 |---|---|
-| Enter | Keep the code in the field. An empty field marks a `code` row as `unreadable`. |
+| Enter | Keep the code in the field. An empty field marks a `code` or `partial` row as `unreadable`. |
 | E | Edit the code. The field adds the dashes. Type `?` for each hidden character to mark the sighting `partial`. Escape leaves the field. |
 | U | Mark the sighting `unreadable`. |
 | N | Mark the sighting `no_card`. |
@@ -123,10 +127,18 @@ format.
    `uv run python -m moecodes.data`
 3. Make pre-labels for all frames of the new video:
    `uv run python -m moecodes.prelabel weights=<model.pt> video_id=<id>`
+   On a computer without an NVIDIA GPU, add `device=cpu`. `score_threshold` in
+   `src/moecodes/configs/prelabel.yaml` sets the minimum score of a pre-label box.
 4. Check the boxes in CVAT. See [Boxes in CVAT](#boxes-in-cvat).
-5. Put the frames and the labels in the dataset folder:
+5. Make sure that `data/kaggle-dataset` has all videos of the current dataset version and the file
+   `dataset-metadata.json`. The upload sends the full folder, so a missing video goes out of the
+   dataset. If the folder is not complete, download the current version and its metadata:
+   `uvx --with six kaggle datasets download michaelriedl/pokemon-code-cards-video-frames -p data/kaggle-dataset --unzip`
+   `uvx --with six kaggle datasets metadata michaelriedl/pokemon-code-cards-video-frames -p data/kaggle-dataset`
+6. Put the frames and the labels in the dataset folder:
    `uv run python scripts/add_cvat_video.py <export.zip> data/frames/<id> data/kaggle-dataset/frames`
-6. Upload a new dataset version:
+7. Add the video to the table and the change list in `data/kaggle-dataset/dataset-metadata.json`.
+8. Upload a new dataset version:
    `uvx --with six kaggle datasets version -p data/kaggle-dataset -r zip -m <msg>`
 
 ## Train the detector
@@ -154,39 +166,55 @@ The Pydantic models in `src/moecodes/config.py` check each value.
 To test the detector on a video as the Nano runs it, export it and compare its sightings with the
 labels:
 
-1. Export the detector: `uv run python -m moecodes.export weights=<model.pt>`
+1. Export the detector to `outputs/export`. Give the absolute path of the weights, because Hydra
+   changes the working folder:
+   `uv run python -m moecodes.export weights=$PWD/<model.pt> hydra.run.dir=outputs/export`
 2. Run the detector stage from the repository root:
-   `uv run --extra cpu python scripts/detect_onnx.py <video> <out_dir> <export_dir>`
+   `uv run python scripts/detect_onnx.py data/videos/<id>.mp4 <out_dir> outputs/export`
 3. Compare the sightings with the labels. Use the `val_fraction` of the training run:
    `uv run python scripts/evaluate_sightings.py <out_dir>/<id>/detections.csv data/kaggle-dataset/frames data/videos <val_fraction>`
+
+Do not add `--extra cpu` to these commands. On a computer with the `cu132` extra, it replaces the CUDA
+PyTorch with the CPU PyTorch.
 
 ## Code reader
 
 Do these steps to get the checked codes of a video:
 
-1. Download the 720p video:
+1. Export the detector to `outputs/export`. See [Train the detector](#train-the-detector).
+2. Export the code reader: `uv run --script scripts/export_paddleocr.py outputs/export 320 48 320`
+3. Download the 720p video:
    `uv run yt-dlp -f "bv*[height<=720][vcodec^=avc1]" -S res,fps --no-playlist -o "data/videos720/%(id)s.%(ext)s" <url>`
-2. Run the detector on the video. Run the command from the repository root, because the script reads
+4. Run the detector on the video. Run the command from the repository root, because the script reads
    `device/config.json`:
-   `uv run --extra cpu python scripts/detect_onnx.py <video> data/codes <export_dir>`
-3. Export the code reader: `uv run --script scripts/export_paddleocr.py <export_dir> 320 48 320`
-4. Read the codes from the repository root:
-   `uv run --extra cpu python scripts/read_onnx.py data/codes/<id> <export_dir>`
-5. Propose the codes: `uv run python scripts/propose_codes.py data/codes/<id>`
-6. Check the codes in the review app. See [Codes in the review app](#codes-in-the-review-app).
+   `uv run python scripts/detect_onnx.py data/videos720/<id>.mp4 data/codes outputs/export`
+   The detector stage deletes the folder `data/codes/<id>` before it writes. Thus it refuses a folder
+   with a `proposed_codes.csv` file, because that file can have checked codes.
+5. Read the codes from the repository root:
+   `uv run python scripts/read_onnx.py data/codes/<id> outputs/export`
+6. Propose the codes: `uv run python scripts/propose_codes.py data/codes/<id>`
+   The script refuses to replace an existing `proposed_codes.csv`.
+7. Check the codes in the review app. See [Codes in the review app](#codes-in-the-review-app).
 
 To test a change of the code reader, read the codes again in a copy of the folder. The read stage
 changes `detections.csv`, so do not run it on the checked folder:
 
 1. Copy `data/codes/<id>/detections.csv` to a new folder `<run_dir>/<id>`, and link the `frames`
    folder into it.
-2. Read the codes: `uv run --extra cpu python scripts/read_onnx.py <run_dir>/<id> <export_dir>`
+2. Read the codes: `uv run python scripts/read_onnx.py <run_dir>/<id> outputs/export`
 3. Compare the codes with the checked codes:
    `uv run python scripts/evaluate_codes.py <run_dir>/<id> data/codes/<id>`
 
-The script prints the share of exact codes and the number of false codes. A false code is a code on
-an `unreadable` or `no_card` sighting, or a code that disagrees with the visible characters of a
-`partial` sighting. A `?` in the read code agrees with each character.
+The script prints these values:
+
+- `exact_share` and `char_share`: the share of `code` sightings with the exact code, and the share of
+  their correct characters.
+- `unreadable`, `no_card` and `partial`: the number of sightings of each kind. `partial_matches`: the
+  number of `partial` sightings with a read code that agrees with the visible characters.
+- `false_codes`: the number of false codes. A false code is a code on an `unreadable` or `no_card`
+  sighting, or a code that disagrees with the visible characters of a `partial` sighting. A `?` in
+  the read code agrees with each character.
+- `<group>_confidence`: the mean confidence of the read codes of each group.
 
 ## Deployment
 
@@ -204,5 +232,6 @@ uv run ty check      # Check the types.
 uv run pytest        # Run the tests.
 ```
 
-CI runs these checks with the `cpu` extra. It also runs the tests in `device/tests` with Python 3.6,
-because the code in `device/` runs on the Nano.
+CI runs the lint, `ruff format --check`, the type check and the tests. The type check and the tests use
+the `cpu` extra. CI also runs the tests in `device/tests` with Python 3.6, because the code in
+`device/` runs on the Nano.
