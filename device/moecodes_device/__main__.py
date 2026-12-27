@@ -33,7 +33,7 @@ def main() -> None:
         video_dir = Path(config["video_dir"])
         video_dir.mkdir(parents=True, exist_ok=True)
         video_path = download(
-            args.video, video_dir, config["max_height"], config["ytdlp"]
+            args.video, video_dir, config["max_height"], config["ytdlp"], config["deno"]
         )
 
     stages = [
