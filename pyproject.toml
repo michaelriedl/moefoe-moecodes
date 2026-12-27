@@ -7,11 +7,9 @@ authors = [{ name = "Michael Riedl" }]
 requires-python = ">=3.12"
 dependencies = [
     "hydra-core>=1.3.8",
-    "kagglehub>=1.0.3",
     "moecodes-device",
     "opencv-python-headless>=5.1.0.95",
     "pydantic>=2.14.4",
-    "tensorboard>=2.20.0",
     "yt-dlp>=2026.11.23",
     "yt-dlp-ejs>=0.8.0",
     "deno>=2.9.10",
@@ -20,6 +18,9 @@ dependencies = [
 [project.optional-dependencies]
 cpu = [
     "torch>=2.15.0",
+    "kagglehub>=1.0.3",
+    "pillow>=13.0.0",
+    "tensorboard>=2.20.0",
     "torchvision",
     "torchmetrics",
     "pycocotools",
@@ -28,6 +29,9 @@ cpu = [
 ]
 cu132 = [
     "torch>=2.15.0",
+    "kagglehub>=1.0.3",
+    "pillow>=13.0.0",
+    "tensorboard>=2.20.0",
     "torchvision",
     "torchmetrics",
     "pycocotools",
@@ -85,12 +89,12 @@ convention = "google"
 
 [tool.pytest.ini_options]
 testpaths = ["tests", "device/tests"]
-pythonpath = ["device"]
+pythonpath = ["device", "scripts"]
 
 [tool.ty.environment]
-# The workstation tests import the device post-processing.
-extra-paths = ["device"]
+# The workstation code imports the device code, and the tests import the scripts.
+extra-paths = ["device", "scripts"]
 
 [tool.ty.src]
-# The device code imports TensorRT and PyCUDA, which the workstation does not have.
-exclude = ["device/"]
+# The device engine imports TensorRT and PyCUDA, which the workstation does not have.
+exclude = ["device/moecodes_device/engine.py"]

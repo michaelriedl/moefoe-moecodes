@@ -1,14 +1,5 @@
-import importlib.util
-from pathlib import Path
-
 import pytest
-
-spec = importlib.util.spec_from_file_location(
-    "review_codes", Path(__file__).parents[1] / "scripts" / "review_codes.py"
-)
-assert spec and spec.loader
-review_codes = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(review_codes)
+import review_codes
 
 CODES = (
     "video_id,sighting,kind,code,proposal,proposal_score\n"

@@ -1,15 +1,5 @@
-import importlib.util
-from pathlib import Path
-
+import evaluate_codes
 import pytest
-
-spec = importlib.util.spec_from_file_location(
-    "evaluate_codes",
-    Path(__file__).parents[1] / "scripts" / "evaluate_codes.py",
-)
-assert spec and spec.loader
-evaluate_codes = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(evaluate_codes)
 
 
 def _rows(sighting: int, frames: range) -> list[dict[str, str]]:

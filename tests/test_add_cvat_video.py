@@ -1,15 +1,8 @@
-import importlib.util
 import zipfile
 from pathlib import Path
 
+import add_cvat_video
 import pytest
-
-spec = importlib.util.spec_from_file_location(
-    "add_cvat_video", Path(__file__).parents[1] / "scripts" / "add_cvat_video.py"
-)
-assert spec and spec.loader
-add_cvat_video = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(add_cvat_video)
 
 
 def make_export(path: Path, frames: list[str], labels: dict[str, str]) -> None:
