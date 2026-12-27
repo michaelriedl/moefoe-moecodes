@@ -182,7 +182,7 @@ PyTorch with the CPU PyTorch.
 Do these steps to get the checked codes of a video:
 
 1. Export the detector to `outputs/export`. See [Train the detector](#train-the-detector).
-2. Export the code reader: `uv run --script scripts/export_paddleocr.py outputs/export 320 48 320`
+2. Export the code reader: `uv run --script scripts/export_paddleocr.py outputs/export`
 3. Download the 720p video:
    `uv run yt-dlp -f "bv*[height<=720][vcodec^=avc1]" -S res,fps --no-playlist -o "data/videos720/%(id)s.%(ext)s" <url>`
 4. Run the detector on the video. Run the command from the repository root, because the script reads

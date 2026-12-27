@@ -1,13 +1,4 @@
-import importlib.util
-from pathlib import Path
-
-spec = importlib.util.spec_from_file_location(
-    "evaluate_sightings",
-    Path(__file__).parents[1] / "scripts" / "evaluate_sightings.py",
-)
-assert spec and spec.loader
-evaluate_sightings = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(evaluate_sightings)
+import evaluate_sightings
 
 
 def test_evaluate_counts_found_frames_and_false_sightings():

@@ -1,14 +1,5 @@
-import importlib.util
-from pathlib import Path
-
+import detect_onnx
 import pytest
-
-spec = importlib.util.spec_from_file_location(
-    "detect_onnx", Path(__file__).parents[1] / "scripts" / "detect_onnx.py"
-)
-assert spec and spec.loader
-detect_onnx = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(detect_onnx)
 
 
 def test_main_keeps_a_folder_with_checked_codes(tmp_path):

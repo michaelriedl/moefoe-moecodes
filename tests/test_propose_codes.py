@@ -1,14 +1,5 @@
-import importlib.util
-from pathlib import Path
-
+import propose_codes
 import pytest
-
-spec = importlib.util.spec_from_file_location(
-    "propose_codes", Path(__file__).parents[1] / "scripts" / "propose_codes.py"
-)
-assert spec and spec.loader
-propose_codes = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(propose_codes)
 
 
 def test_a_sighting_without_a_code_is_unreadable():

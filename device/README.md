@@ -11,12 +11,12 @@ The code in this folder must stay compatible with Python 3.6. It must not import
 
 ```bash
 uv run python -m moecodes.export weights=$PWD/outputs/<run>/model.pt hydra.run.dir=outputs/export
-uv run --script scripts/export_paddleocr.py outputs/export 320 48 320
+uv run --script scripts/export_paddleocr.py outputs/export
 ```
 
 The detector export writes `model.onnx`, `anchors.npy` and `model.json` to `outputs/export`. The
 code reader export writes `det.onnx`, `rec.onnx` and `rec_keys.txt`. These are the PP-OCRv5 mobile
-text detector and recognizer of PaddleOCR. The numbers are the input sizes `det_size` and `rec_size`
+text detector and recognizer of PaddleOCR. The export uses the input sizes `det_size` and `rec_size`
 of `config.json`.
 
 ## Set up the Jetson Nano
@@ -134,6 +134,6 @@ instead of the URL.
 - `ytdlp`, `deno`, `video_dir`, `engine`, `anchors` and `model_info`: paths of the files.
 - `det_engine`, `rec_engine` and `rec_keys`: paths of the code reader files.
 - `det_size`: side of the square text detector input. `rec_size`: recognizer input `[height, width]`.
-  They must agree with the export.
+  The code reader export reads them. After a change, export and build the engines again.
 - `qr_width`: width in pixels of the card crop for the QR decoder. `qr_padding`: added space on each
   side of the box for the QR decoder, as a part of the box size.

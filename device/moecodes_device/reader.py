@@ -6,7 +6,7 @@ each line. The vote turns the reads of a sighting into one code.
 
 import math
 import re
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Dict, List, Optional, Sequence, Tuple, Union
 
 import cv2
 import numpy as np
@@ -36,7 +36,7 @@ DB_MIN_SIZE = 3
 TALL_RATIO = 1.5
 
 
-def card_crop(frame: np.ndarray, box: Sequence[float]) -> np.ndarray:
+def card_crop(frame: np.ndarray, box: Union[Sequence[float], np.ndarray]) -> np.ndarray:
     """Cut the box `(x1, y1, x2, y2)` out of the frame, clipped to the frame."""
     height, width = frame.shape[:2]
     x1, y1 = max(0, int(box[0])), max(0, int(box[1]))
@@ -177,7 +177,7 @@ def ctc_decode(probs: np.ndarray, keys: Sequence[str]) -> Tuple[str, np.ndarray]
         if cls == previous:
             char_probs[-1] = max(char_probs[-1], float(prob))
         else:
-            text.append(keys[cls - 1])
+            text.append(keys[int(cls) - 1])
             char_probs.append(float(prob))
         previous = cls
     return "".join(text), np.array(char_probs, np.float64)

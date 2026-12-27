@@ -6,7 +6,8 @@ import pytest
 
 from moecodes_device.pipeline import run
 
-OPTIONS = {"capture_pipeline": "", "jpeg_quality": 95, "max_gap_seconds": 0.1}
+# The capture pipeline, the JPEG quality and the maximum gap in seconds.
+OPTIONS = ("", 95, 0.1)
 FPS = 30
 BOX = [1.0, 2.0, 30.0, 40.0]
 
@@ -14,7 +15,7 @@ BOX = [1.0, 2.0, 30.0, 40.0]
 @pytest.fixture
 def video(tmp_path):
     path = tmp_path / "clip.avi"
-    writer = cv2.VideoWriter(str(path), cv2.VideoWriter_fourcc(*"MJPG"), FPS, (64, 48))
+    writer = cv2.VideoWriter(str(path), cv2.VideoWriter.fourcc(*"MJPG"), FPS, (64, 48))
     for i in range(20):
         writer.write(np.full((48, 64, 3), i * 10, np.uint8))
     writer.release()
@@ -47,7 +48,7 @@ def frame_names(out_dir):
 def test_run_writes_frames_and_sightings(video, tmp_path):
     out = tmp_path / "out"
     detect = fake_detect({2, 3, 4, 10}, n_boxes=2)
-    rows = read_csv(run(video, out, detect, **OPTIONS))
+    rows = read_csv(run(video, out, detect, *OPTIONS))
     # One row for each box.
     assert [(r["frame"], r["sighting"]) for r in rows] == [
         ("2", "0"),
@@ -71,17 +72,17 @@ def test_run_writes_frames_and_sightings(video, tmp_path):
 
 def test_run_replaces_earlier_output(video, tmp_path):
     out = tmp_path / "out"
-    run(video, out, fake_detect({2}), **OPTIONS)
-    run(video, out, fake_detect({7}), **OPTIONS)
+    run(video, out, fake_detect({2}), *OPTIONS)
+    run(video, out, fake_detect({7}), *OPTIONS)
     assert frame_names(out) == ["clip_000007.jpg"]
 
 
 def test_run_raises_and_keeps_output_when_video_has_no_frames(video, tmp_path):
     out = tmp_path / "out"
-    run(video, out, fake_detect({2}), **OPTIONS)
+    run(video, out, fake_detect({2}), *OPTIONS)
     empty = tmp_path / "clip.avi"
-    writer = cv2.VideoWriter(str(empty), cv2.VideoWriter_fourcc(*"MJPG"), FPS, (64, 48))
+    writer = cv2.VideoWriter(str(empty), cv2.VideoWriter.fourcc(*"MJPG"), FPS, (64, 48))
     writer.release()
     with pytest.raises(OSError):
-        run(empty, out, fake_detect(set()), **OPTIONS)
+        run(empty, out, fake_detect(set()), *OPTIONS)
     assert frame_names(out) == ["clip_000002.jpg"]
