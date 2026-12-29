@@ -2,9 +2,12 @@
 
 import subprocess
 from pathlib import Path
+from typing import List
 
 
-def download(url: str, out_dir: Path, max_height: int, ytdlp: str, deno: str) -> Path:
+def download(
+    url: str, out_dir: Path, max_height: int, ytdlp: str, deno: str, options: List[str]
+) -> Path:
     """Download the H.264 video stream of a YouTube video without audio.
 
     The Jetson Nano decodes H.264 in hardware but not AV1, so the function
@@ -17,6 +20,8 @@ def download(url: str, out_dir: Path, max_height: int, ytdlp: str, deno: str) ->
         max_height: Maximum video height in pixels.
         ytdlp: Path of the yt-dlp binary.
         deno: Path of the Deno binary. yt-dlp needs a JavaScript runtime for YouTube.
+        options: Other yt-dlp options, for example the sleep times that keep
+            YouTube from blocking the IP address.
 
     Returns:
         The path of the video file.
@@ -30,6 +35,7 @@ def download(url: str, out_dir: Path, max_height: int, ytdlp: str, deno: str) ->
             ytdlp,
             "--js-runtimes",
             "deno:" + deno,
+            *options,
             "-f",
             f"bv*[height<={max_height}][vcodec^=avc1]",
             "-S",
