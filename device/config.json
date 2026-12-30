@@ -6,6 +6,15 @@
   "capture_pipeline": "filesrc location={path} ! qtdemux ! h264parse ! nvv4l2decoder ! nvvidconv ! video/x-raw,format=BGRx ! videoconvert ! video/x-raw,format=BGR ! appsink sync=false",
   "ytdlp": "./yt-dlp_linux_aarch64",
   "deno": "./deno",
+  "ytdlp_options": [
+    "-4",
+    "--sleep-requests",
+    "1.5",
+    "--min-sleep-interval",
+    "60",
+    "--max-sleep-interval",
+    "90"
+  ],
   "video_dir": "videos",
   "engine": "model.engine",
   "anchors": "anchors.npy",

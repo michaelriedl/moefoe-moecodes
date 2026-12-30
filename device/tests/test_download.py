@@ -16,10 +16,18 @@ def test_download_returns_printed_path_and_selects_h264(tmp_path, monkeypatch):
     )
     fake.chmod(0o755)
 
-    path = download("https://youtu.be/abc", tmp_path, 720, ytdlp, config["deno"])
+    path = download(
+        "https://youtu.be/abc",
+        tmp_path,
+        720,
+        ytdlp,
+        config["deno"],
+        ["--sleep-requests", "1.5"],
+    )
 
     assert path == tmp_path / "abc.mp4"
     args = (tmp_path / "args.txt").read_text()
     assert "bv*[height<=720][vcodec^=avc1]" in args
     assert "--no-playlist" in args
     assert "--js-runtimes deno:./deno" in args
+    assert "--sleep-requests 1.5" in args

@@ -131,6 +131,8 @@ instead of the URL.
 - `max_gap_seconds`: a longer time between two frames with a code card starts a new sighting.
 - `jpeg_quality`: JPEG quality of the saved frames.
 - `capture_pipeline`: GStreamer pipeline that decodes the video in hardware.
+- `ytdlp_options`: other yt-dlp options. The default forces IPv4 and waits between the YouTube
+  requests, so that YouTube does not block the IP address with its bot check.
 - `ytdlp`, `deno`, `video_dir`, `engine`, `anchors` and `model_info`: paths of the files.
 - `det_engine`, `rec_engine` and `rec_keys`: paths of the code reader files.
 - `det_size`: side of the square text detector input. `rec_size`: recognizer input `[height, width]`.
